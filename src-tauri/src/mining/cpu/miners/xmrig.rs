@@ -33,6 +33,8 @@ use tokio::sync::watch::Sender;
 use uuid::Uuid;
 
 use crate::mining::CpuConnectionType;
+use crate::mining::cpu::consts::CpuMiningProfile;
+use crate::mining::cpu::interface::CpuMinerInterfaceTrait;
 use crate::mining::cpu::{CpuMinerConnectionStatus, CpuMinerStatus};
 use crate::port_allocator::PortAllocator;
 use crate::process_adapter::{
@@ -43,13 +45,14 @@ use crate::setup::setup_manager::SetupManager;
 use crate::{LOG_TARGET_APP_LOGIC, LOG_TARGET_STATUSES};
 
 pub struct XmrigAdapter {
-    pub connection_type: CpuConnectionType,
-    pub address: String,
-    pub http_api_token: String,
-    pub http_api_port: u16,
-    pub cpu_threads: Option<u32>,
-    pub extra_options: Vec<String>,
-    pub summary_broadcast: Sender<CpuMinerStatus>,
+    connection_type: CpuConnectionType,
+    address: String,
+    http_api_token: String,
+    http_api_port: u16,
+    /// `None` means "let xmrig decide" (the historical Ludicrous behaviour).
+    cpu_threads: Option<u32>,
+    profile: CpuMiningProfile,
+    summary_broadcast: Sender<CpuMinerStatus>,
 }
 
 impl XmrigAdapter {
@@ -59,12 +62,61 @@ impl XmrigAdapter {
         Self {
             connection_type: CpuConnectionType::default(),
             address: String::new(),
-            http_api_token: http_api_token.clone(),
+            http_api_token,
             http_api_port,
             cpu_threads: None,
-            extra_options: Vec::new(),
+            profile: CpuMiningProfile::default(),
             summary_broadcast,
         }
+    }
+
+    /// xmrig's switches for the requested profile. Eco is the cache-only
+    /// layout with a fraction of the threads; fast is the full dataset with
+    /// the flags that matter on large hosts. These are xmrig's names — the
+    /// next adapter maps the same profile to its own.
+    fn profile_args(&self) -> Vec<String> {
+        match self.profile {
+            CpuMiningProfile::Eco => vec!["--randomx-mode=light".to_string()],
+            CpuMiningProfile::Fast => vec![
+                "--randomx-mode=fast".to_string(),
+                "--priority=5".to_string(),
+                "--numa=true".to_string(),
+                "--memory-pool=true".to_string(),
+            ],
+        }
+    }
+}
+
+#[async_trait]
+impl CpuMinerInterfaceTrait for XmrigAdapter {
+    async fn load_connection(
+        &mut self,
+        connection: CpuConnectionType,
+        address: String,
+    ) -> Result<(), anyhow::Error> {
+        self.connection_type = connection;
+        self.address = address;
+        Ok(())
+    }
+
+    async fn load_threads(&mut self, threads: u32) -> Result<(), anyhow::Error> {
+        // Zero would mean "no threads"; the manager never asks for it, and
+        // treating it as "let xmrig decide" keeps the Ludicrous path (`None`)
+        // expressible without a second knob.
+        self.cpu_threads = (threads > 0).then_some(threads);
+        Ok(())
+    }
+
+    async fn load_mining_profile(
+        &mut self,
+        profile: CpuMiningProfile,
+    ) -> Result<(), anyhow::Error> {
+        self.profile = profile;
+        Ok(())
+    }
+
+    fn set_summary_broadcast(&mut self, sender: Sender<CpuMinerStatus>) {
+        self.summary_broadcast = sender;
     }
 }
 
@@ -148,9 +200,8 @@ impl ProcessAdapter for XmrigAdapter {
             args.push(format!("--threads={cpu_threads}"));
         }
         args.push("--verbose".to_string());
-        for extra_option in &self.extra_options {
-            args.push(extra_option.clone());
-        }
+        // Profile switches are xmrig's business, not the manager's.
+        args.extend(self.profile_args());
 
         Ok((
             ProcessInstance {

@@ -52,7 +52,12 @@ use crate::{
     internal_wallet::InternalWallet,
     mining::{
         CpuConnectionType, MinerControlsState, MiningError,
-        cpu::{CpuMinerStatus, miners::xmrig::XmrigAdapter},
+        cpu::{
+            CpuMinerStatus,
+            consts::{CpuMinerType, CpuMiningProfile},
+            interface::{CpuMinerInterface, CpuMinerInterfaceTrait},
+            miners::xmrig::XmrigAdapter,
+        },
         pools::{PoolManagerInterfaceTrait, cpu_pool_manager::CpuPoolManager},
     },
     node::node_adapter::BaseNodeStatus,
@@ -67,7 +72,9 @@ static INSTANCE: LazyLock<RwLock<CpuManager>> = LazyLock::new(|| RwLock::new(Cpu
 pub struct CpuManager {
     app_handle: Option<AppHandle>,
     // ======= Process watcher =======
-    process_watcher: ProcessWatcher<XmrigAdapter>,
+    process_watcher: ProcessWatcher<CpuMinerInterface>,
+    /// The CPU miner currently loaded into the process watcher.
+    selected_miner: CpuMinerType,
     // ======= Parameters tracking =======
     status_thread_shutdown: Shutdown,
     process_stats_collector: Sender<ProcessWatcherStats>,
@@ -98,7 +105,7 @@ impl CpuManager {
         // This grace only covers the window before the HTTP API answers,
         // and bounds how fast a stalled miner is restarted.
         let mut process_watcher = ProcessWatcher::new(
-            XmrigAdapter::new(Sender::new(CpuMinerStatus::default())),
+            CpuMinerInterface::Xmrig(XmrigAdapter::new(Sender::new(CpuMinerStatus::default()))),
             Sender::new(ProcessWatcherStats::default()),
         );
         process_watcher.expected_startup_time = std::time::Duration::from_secs(30);
@@ -106,6 +113,7 @@ impl CpuManager {
             app_handle: None,
             // ======= Process watcher =======
             process_watcher,
+            selected_miner: CpuMinerType::Xmrig,
             // ======= Parameters tracking =======
             status_thread_shutdown: Shutdown::new(),
             process_stats_collector: Sender::new(ProcessWatcherStats::default()),
@@ -145,8 +153,11 @@ impl CpuManager {
         instance.cpu_external_status_channel = status_channel;
         instance.node_status_channel = node_status_channel;
 
-        instance.process_watcher.adapter.summary_broadcast =
-            instance.cpu_internal_status_channel.clone();
+        let internal_status_channel = instance.cpu_internal_status_channel.clone();
+        instance
+            .process_watcher
+            .adapter
+            .set_summary_broadcast(internal_status_channel);
     }
     pub async fn start_mining(&mut self) -> Result<(), anyhow::Error> {
         info!(target: LOG_TARGET_APP_LOGIC, "Starting cpu miner");
@@ -258,11 +269,16 @@ impl CpuManager {
                     PoolOrigin::Kryptex => Some("/Tari-universe"),
                 };
 
-                self.process_watcher.adapter.connection_type = CpuConnectionType::Pool {
-                    pool_url,
-                    worker_name: worker_name.map(|s| s.to_string()),
-                };
-                self.process_watcher.adapter.address = tari_address.to_base58();
+                self.process_watcher
+                    .adapter
+                    .load_connection(
+                        CpuConnectionType::Pool {
+                            pool_url,
+                            worker_name: worker_name.map(|s| s.to_string()),
+                        },
+                        tari_address.to_base58(),
+                    )
+                    .await?;
             } else {
                 let monero_address =
                     solo_mining_address(ConfigWallet::content().await.monero_address().clone())?;
@@ -270,34 +286,45 @@ impl CpuManager {
                 let mmproxy_port = mmproxy_manager.get_monero_port().await?;
                 let local_proxy_url = format!("{host_name}:{mmproxy_port}");
 
-                self.process_watcher.adapter.connection_type =
-                    CpuConnectionType::LocalMMProxy { local_proxy_url };
-                self.process_watcher.adapter.address = monero_address.to_string();
+                self.process_watcher
+                    .adapter
+                    .load_connection(
+                        CpuConnectionType::LocalMMProxy { local_proxy_url },
+                        monero_address.to_string(),
+                    )
+                    .await?;
             }
 
-            let binary = crate::binaries::Binaries::Xmrig;
+            // The binary follows the selected miner, as the GPU manager resolves its own.
+            let binary = match self.selected_miner {
+                CpuMinerType::Xmrig => crate::binaries::Binaries::Xmrig,
+            };
 
             let mining_config = ConfigMining::content().await;
             let cpu_usage_percentage = mining_config.get_selected_cpu_usage_percentage();
             let started_mode = mining_config.selected_mining_mode().clone();
 
-            if cpu_usage_percentage <= 1 {
-                self.process_watcher.adapter.cpu_threads =
-                    Some(Self::determine_number_of_cores_to_use(10).await);
-
-                self.process_watcher.adapter.extra_options =
-                    vec!["--randomx-mode=light".to_string()]
+            // Eco (<=1%): a small exact thread count in the low-footprint
+            // layout. Anything else: the requested share of the machine with
+            // the full dataset. The manager decides the numbers; the adapter
+            // decides which switches express them.
+            let (threads, profile) = if cpu_usage_percentage <= 1 {
+                (
+                    Self::determine_number_of_cores_to_use(10).await,
+                    CpuMiningProfile::Eco,
+                )
             } else {
-                self.process_watcher.adapter.cpu_threads =
-                    Some(Self::determine_number_of_cores_to_use(cpu_usage_percentage).await);
+                (
+                    Self::determine_number_of_cores_to_use(cpu_usage_percentage).await,
+                    CpuMiningProfile::Fast,
+                )
+            };
 
-                self.process_watcher.adapter.extra_options = vec![
-                    "--randomx-mode=fast".to_string(),
-                    "--priority=5".to_string(),
-                    "--numa=true".to_string(),
-                    "--memory-pool=true".to_string(),
-                ]
-            }
+            self.process_watcher.adapter.load_threads(threads).await?;
+            self.process_watcher
+                .adapter
+                .load_mining_profile(profile)
+                .await?;
 
             self.process_watcher
                 .start(

@@ -23,6 +23,7 @@
 use super::trait_config::{ConfigContentImpl, ConfigImpl};
 use crate::LOG_TARGET_APP_LOGIC;
 use crate::events_emitter::EventsEmitter;
+use crate::mining::cpu::consts::CpuMinerType;
 use crate::mining::gpu::consts::GpuMinerType;
 use getset::{Getters, Setters};
 use log::{info, warn};
@@ -274,6 +275,8 @@ pub struct ConfigMiningContent {
     legacy_gpu_devices_settings: GpuDevicesSettingsByMiner,
     #[serde(default, deserialize_with = "deserialize_gpu_miner_type")]
     gpu_miner_type: GpuMinerType,
+    #[serde(default, deserialize_with = "deserialize_cpu_miner_type")]
+    cpu_miner_type: CpuMinerType,
     squad_override: Option<String>,
     pause_on_battery_mode: PauseOnBatteryModeState,
     is_lolminer_tested: bool,
@@ -344,6 +347,7 @@ impl Default for ConfigMiningContent {
             gpu_devices_settings_by_miner: GpuDevicesSettingsByMiner::default(),
             legacy_gpu_devices_settings: GpuDevicesSettingsByMiner::default(),
             gpu_miner_type: GpuMinerType::default(),
+            cpu_miner_type: CpuMinerType::default(),
             pause_on_battery_mode: PauseOnBatteryModeState::Enabled,
             squad_override: None,
             is_lolminer_tested: false,
@@ -391,6 +395,25 @@ where
     Ok(GpuMinerType::from_name(raw_miner_type).unwrap_or_else(|| {
         warn!(target: LOG_TARGET_APP_LOGIC, "Unknown gpu miner {raw_miner_type} in the mining config, falling back to the default one");
         GpuMinerType::default()
+    }))
+}
+
+/// Tolerant deserializer for the selected CPU miner, for the same reason as
+/// [`deserialize_gpu_miner_type`]: a config naming a miner this build does not know — or holding
+/// something that is not a name at all — must cost that field, not the whole mining config.
+fn deserialize_cpu_miner_type<'de, D>(deserializer: D) -> Result<CpuMinerType, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let stored = serde_json::Value::deserialize(deserializer)?;
+    let Some(raw_miner_type) = stored.as_str() else {
+        warn!(target: LOG_TARGET_APP_LOGIC, "Cpu miner in the mining config is not a name, falling back to the default one");
+        return Ok(CpuMinerType::default());
+    };
+
+    Ok(CpuMinerType::from_name(raw_miner_type).unwrap_or_else(|| {
+        warn!(target: LOG_TARGET_APP_LOGIC, "Unknown cpu miner {raw_miner_type} in the mining config, falling back to the default one");
+        CpuMinerType::default()
     }))
 }
 
@@ -681,6 +704,40 @@ mod tests {
             serde_json::from_str(r#"{"gpu_miner_type":"TariMiner"}"#).expect("valid mining config");
 
         assert_eq!(*content.gpu_miner_type(), GpuMinerType::TariMiner);
+    }
+
+    #[test]
+    fn the_default_cpu_miner_is_the_bundled_one() {
+        let content = ConfigMiningContent::default();
+
+        assert_eq!(*content.cpu_miner_type(), CpuMinerType::Xmrig);
+    }
+
+    #[test]
+    fn a_saved_cpu_miner_is_restored() {
+        let content: ConfigMiningContent =
+            serde_json::from_str(r#"{"cpu_miner_type":"Xmrig"}"#).expect("valid mining config");
+
+        assert_eq!(*content.cpu_miner_type(), CpuMinerType::Xmrig);
+    }
+
+    #[test]
+    fn an_unknown_cpu_miner_falls_back_to_the_default_one_instead_of_failing_the_load() {
+        let content: ConfigMiningContent = serde_json::from_str(
+            r#"{"cpu_miner_type":"SomeFutureMiner","cpu_mining_enabled":false}"#,
+        )
+        .expect("legacy mining configs still load");
+
+        assert_eq!(*content.cpu_miner_type(), CpuMinerType::Xmrig);
+        assert!(!content.cpu_mining_enabled());
+    }
+
+    #[test]
+    fn a_cpu_miner_that_is_not_even_a_name_falls_back_too() {
+        let content: ConfigMiningContent =
+            serde_json::from_str(r#"{"cpu_miner_type":null}"#).expect("null is not fatal");
+
+        assert_eq!(*content.cpu_miner_type(), CpuMinerType::Xmrig);
     }
 
     #[test]

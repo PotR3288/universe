@@ -42,7 +42,7 @@ use tokio::{
 use crate::{
     LOG_TARGET_APP_LOGIC, LOG_TARGET_STATUSES, UniverseAppState,
     configs::{
-        config_mining::ConfigMining,
+        config_mining::{ConfigMining, ConfigMiningContent},
         config_pools::ConfigPools,
         config_wallet::ConfigWallet,
         pools::{PoolOrigin, cpu_pools::CpuPool},
@@ -105,7 +105,7 @@ impl CpuManager {
         // This grace only covers the window before the HTTP API answers,
         // and bounds how fast a stalled miner is restarted.
         let mut process_watcher = ProcessWatcher::new(
-            CpuMinerInterface::Xmrig(XmrigAdapter::new(Sender::new(CpuMinerStatus::default()))),
+            Self::resolve_miner_interface(&CpuMinerType::Xmrig),
             Sender::new(ProcessWatcherStats::default()),
         );
         process_watcher.expected_startup_time = std::time::Duration::from_secs(30);
@@ -296,7 +296,7 @@ impl CpuManager {
             }
 
             // The binary follows the selected miner, as the GPU manager resolves its own.
-            let binary = match self.selected_miner {
+            let binary = match &self.selected_miner {
                 CpuMinerType::Xmrig => crate::binaries::Binaries::Xmrig,
             };
 
@@ -358,6 +358,42 @@ impl CpuManager {
     /// is tracked by this manager.
     pub fn applied_mining_mode(&self) -> Option<&str> {
         self.applied_mining_mode.as_deref()
+    }
+
+    /// Swaps the miner without touching the config — the path every automatic
+    /// switch uses.
+    pub async fn switch_miner(&mut self, new_miner: CpuMinerType) -> Result<(), anyhow::Error> {
+        info!(target: LOG_TARGET_APP_LOGIC, "Switching cpu miner to: {new_miner}");
+        let adapter = Self::resolve_miner_interface(&new_miner);
+
+        self.stop_mining().await.ok();
+
+        self.selected_miner = new_miner.clone();
+        self.process_watcher.adapter = adapter;
+
+        info!(target: LOG_TARGET_APP_LOGIC, "Switched cpu miner to: {new_miner}");
+        Ok(())
+    }
+
+    /// Switches to the miner the user picked and remembers it as their choice.
+    /// Only this path writes the config, so an automatic switch never rewrites
+    /// what the user asked for and the saved choice is honoured again as soon
+    /// as that miner works.
+    pub async fn select_miner_by_user(
+        &mut self,
+        new_miner: CpuMinerType,
+    ) -> Result<(), anyhow::Error> {
+        self.switch_miner(new_miner.clone()).await?;
+        ConfigMining::update_field(ConfigMiningContent::set_cpu_miner_type, new_miner).await?;
+        Ok(())
+    }
+
+    fn resolve_miner_interface(miner_type: &CpuMinerType) -> CpuMinerInterface {
+        match miner_type {
+            CpuMinerType::Xmrig => {
+                CpuMinerInterface::Xmrig(XmrigAdapter::new(Sender::new(CpuMinerStatus::default())))
+            }
+        }
     }
 
     /// Returns the total number of logical processors (threads) available,

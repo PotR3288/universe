@@ -510,6 +510,7 @@ fn main() {
             commands::stop_cpu_mining,
             commands::stop_gpu_mining,
             commands::switch_gpu_miner,
+            commands::switch_cpu_miner,
             commands::toggle_cpu_pool_mining,
             commands::toggle_gpu_pool_mining,
             commands::proceed_with_update,

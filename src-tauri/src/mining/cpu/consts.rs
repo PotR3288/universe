@@ -20,11 +20,34 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Eq, Hash, PartialEq, Clone, Deserialize, Serialize, Debug, Default)]
 pub enum CpuMinerType {
     /// The RandomX miner that ships with Universe: <https://github.com/xmrig/xmrig>
     #[default]
     Xmrig,
+}
+
+impl CpuMinerType {
+    /// Resolves a miner type from its persisted name.
+    /// Unknown names return `None` so callers can fall back to the default instead of failing, as
+    /// [`GpuMinerType::from_name`](crate::mining::gpu::consts::GpuMinerType::from_name) does.
+    pub fn from_name(name: &str) -> Option<CpuMinerType> {
+        match name {
+            "Xmrig" => Some(CpuMinerType::Xmrig),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for CpuMinerType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = match self {
+            CpuMinerType::Xmrig => "Xmrig",
+        };
+        write!(f, "{s}")
+    }
 }
 
 /// The trade-off between footprint and hashrate the user asked for.

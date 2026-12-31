@@ -348,17 +348,7 @@ impl EdgecaseGpuMiner {
                 // Not probed (excluded, or the solver stopped before reaching it).
                 continue;
             };
-            device.is_mineable = Some(verdict.ok);
-            device.unsupported_reason = if verdict.ok {
-                None
-            } else {
-                Some(
-                    verdict
-                        .error
-                        .clone()
-                        .unwrap_or_else(|| "the solver could not mine C29 on this device".into()),
-                )
-            };
+            apply_probe_verdict(device, verdict);
 
             if verdict.ok {
                 info!(
@@ -486,6 +476,26 @@ impl From<&InventoryDevice> for GpuCommonInformation {
             unsupported_reason: device.unsupported_reason.clone(),
         }
     }
+}
+
+/// Applies one probe verdict to a device.
+///
+/// The layout is a rate, not a gate. A chunked verdict is still `ok: true` because the
+/// solver degraded instead of refusing, and the card mines at a reduced rate: it stays
+/// `is_mineable` with no `unsupported_reason`. Only a refusal (`ok: false`) makes a
+/// device unmineable, and then the solver's own line is the reason.
+fn apply_probe_verdict(device: &mut GpuCommonInformation, verdict: &ProbeDevice) {
+    device.is_mineable = Some(verdict.ok);
+    device.unsupported_reason = if verdict.ok {
+        None
+    } else {
+        Some(
+            verdict
+                .error
+                .clone()
+                .unwrap_or_else(|| "the solver could not mine C29 on this device".into()),
+        )
+    };
 }
 
 #[derive(Debug, Deserialize)]
@@ -917,18 +927,80 @@ mod tests {
             else {
                 continue;
             };
-            device.is_mineable = Some(verdict.ok);
-            device.unsupported_reason = if verdict.ok {
-                None
-            } else {
-                verdict.error.clone()
-            };
+            apply_probe_verdict(device, verdict);
         }
 
         assert_eq!(devices[0].is_mineable, Some(true));
         assert_eq!(devices[0].unsupported_reason, None);
         assert_eq!(devices[1].is_mineable, Some(true));
         assert!(devices[1].unsupported_reason.is_none());
+    }
+
+    /// Real `--probe-c29` output from an RTX 3060 12 GB with ~5 GiB held by another
+    /// process (edgecase v0.5.4, 2026-12-31): the solver chose its degraded layout and
+    /// still mined, which is the verdict this adapter must keep minable.
+    const CHUNKED_PROBE_PAYLOAD: &str = r#"{
+  "schema": "edgecase.c29probe/1",
+  "miner": "edgecase",
+  "solver": "/root/leg/bin/c29_solver",
+  "ntrims": -1,
+  "count": 1,
+  "all_ok": true,
+  "devices": [
+    {"device_id": 0, "ok": true, "layout": "chunked", "alloc_bytes": 4915724288,
+     "memory_required_mb": 4688, "free_bytes": 479985664, "total_bytes": 12488343552,
+     "graphs_per_sec": 2.857, "error": null, "elapsed_ms": 602}
+  ]
+}"#;
+
+    #[test]
+    fn a_chunked_probe_verdict_is_still_a_minable_device() {
+        let payload: C29ProbePayload =
+            serde_json::from_str(CHUNKED_PROBE_PAYLOAD).expect("valid payload");
+        let verdict = &payload.devices[0];
+        assert!(verdict.ok);
+        assert!(verdict.layout_is_chunked());
+
+        let inventory = parse_devices(TWO_DEVICE_PAYLOAD);
+        let mut device: GpuCommonInformation = (&inventory[0]).into();
+        apply_probe_verdict(&mut device, verdict);
+
+        // Degraded layout is a rate, not a refusal: the card stays offered for mining.
+        assert_eq!(device.is_mineable, Some(true));
+        assert_eq!(device.unsupported_reason, None);
+        assert!(device.can_mine());
+        assert!(device.is_recommended_for_mining());
+    }
+
+    #[test]
+    fn only_a_refused_verdict_makes_a_device_unmineable() {
+        let payload: C29ProbePayload = serde_json::from_str(PROBE_PAYLOAD).expect("valid payload");
+        let mut devices: Vec<GpuCommonInformation> = parse_devices(TWO_DEVICE_PAYLOAD)
+            .iter()
+            .map(Into::into)
+            .collect();
+
+        // Device 0: static ok.
+        apply_probe_verdict(&mut devices[0], &payload.devices[0]);
+        assert_eq!(devices[0].is_mineable, Some(true));
+        assert_eq!(devices[0].unsupported_reason, None);
+        assert!(!payload.devices[0].layout_is_chunked());
+
+        // Device 2: the solver refused it; its own line becomes the reason.
+        let refused = GpuCommonInformation {
+            device_id: 2,
+            ..devices[1].clone()
+        };
+        let mut refused = refused;
+        apply_probe_verdict(&mut refused, &payload.devices[2]);
+        assert_eq!(refused.is_mineable, Some(false));
+        assert!(
+            refused
+                .unsupported_reason
+                .as_deref()
+                .unwrap_or_default()
+                .contains("refusing cleanly")
+        );
     }
 
     #[test]

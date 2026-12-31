@@ -99,6 +99,23 @@ pub struct GpuManager {
     intensity_percentage: Option<u32>,
     #[allow(dead_code)]
     worker_name: Option<String>,
+    /// Miners taken out of the list because they refused every device they found. Kept so the next
+    /// detection attempt (on Windows the setup phase retries after a driver install) gives them a
+    /// fresh chance instead of losing them until the app restarts.
+    gated_miners: Vec<GpuMinerType>,
+}
+
+/// Whether the miner answered with devices and refused every one of them.
+///
+/// This is a positive answer, not a gap: a miner that returns no devices at all has failed
+/// detection for its own reasons and keeps its place in the list with the error attached. A miner
+/// that lists the cards and declines all of them (edgecase on an AMD-only host) has nothing to do
+/// here and should not be offered as a choice.
+fn nothing_mineable(devices: &[GpuCommonInformation]) -> bool {
+    !devices.is_empty()
+        && devices
+            .iter()
+            .all(GpuCommonInformation::is_known_unmineable)
 }
 
 impl GpuManager {
@@ -128,6 +145,7 @@ impl GpuManager {
             connection_type: GpuConnectionType::default(),
             applied_mining_mode: None,
             tari_address: None,
+            gated_miners: Vec::new(),
             pool: None,
             intensity_percentage: None,
             worker_name: None,
@@ -686,6 +704,15 @@ impl GpuManager {
         let mut healthy_miners = vec![];
         let mut unhealthy_miners = vec![];
         let mut detected_devices = vec![];
+        let mut miners_with_nothing_to_mine: Vec<(GpuMinerType, String)> = vec![];
+
+        // A miner gated by an earlier attempt is put back so this attempt can re-judge it: the card
+        // may have gained a driver since (the Windows setup phase retries after installing one).
+        for miner_type in std::mem::take(&mut self.gated_miners) {
+            self.available_miners
+                .entry(miner_type.clone())
+                .or_insert_with(|| GpuMiner::new(miner_type, false, None));
+        }
 
         // Iterate in priority order so the devices the highest priority miner sees are the ones
         // that end up published last, instead of depending on the hash map iteration order
@@ -698,6 +725,21 @@ impl GpuManager {
             match detection_result {
                 Ok(_) => {
                     successful_detection = true;
+                    // A miner that answered with devices and refused every one of them has nothing to
+                    // offer on this machine (edgecase on an AMD-only host lists the AMD cards and
+                    // declines them). Offering it would only let the user pick a miner that cannot
+                    // start, so it stops being advertised at all.
+                    if nothing_mineable(adapter.get_gpu_devices()) {
+                        let reason = adapter
+                            .get_gpu_devices()
+                            .first()
+                            .and_then(|device| device.unsupported_reason.clone())
+                            .unwrap_or_else(|| {
+                                "the miner refused every device it found".to_string()
+                            });
+                        miners_with_nothing_to_mine.push((miner_type.clone(), reason));
+                        continue;
+                    }
                     if *miner_type == self.selected_miner {
                         detected_devices = adapter.get_gpu_devices().to_vec();
                     }
@@ -709,6 +751,18 @@ impl GpuManager {
                     unhealthy_miners.push(miner_type.clone());
                 }
             }
+        }
+
+        for (miner_type, reason) in &miners_with_nothing_to_mine {
+            self.available_miners.remove(miner_type);
+            self.gated_miners.push(miner_type.clone());
+            if *miner_type == self.selected_miner {
+                detected_devices.clear();
+            }
+            info!(
+                target: LOG_TARGET_APP_LOGIC,
+                "Miner {miner_type} is not offered on this machine: it detected devices but refused every one ({reason})"
+            );
         }
 
         // Detection can be retried, on Windows after installing GPU drivers, so a success has to
@@ -887,6 +941,45 @@ mod tests {
         assert!(manager.has_healthy_miner());
         let miner = &manager.available_miners[&GpuMinerType::LolMiner];
         assert_eq!(miner.last_error, None);
+    }
+
+    fn device(name: &str, is_mineable: Option<bool>) -> GpuCommonInformation {
+        GpuCommonInformation {
+            name: name.to_string(),
+            device_id: 0,
+            vendor: "amd".to_string(),
+            memory_mb: Some(8192),
+            is_mineable,
+            unsupported_reason: is_mineable
+                .filter(|mineable| !mineable)
+                .map(|_| "no CUDA device 0".to_string()),
+        }
+    }
+
+    #[test]
+    fn a_miner_that_refused_every_device_it_listed_has_nothing_to_mine() {
+        let devices = vec![
+            device("Radeon RX 580", Some(false)),
+            device("Radeon VII", Some(false)),
+        ];
+        assert!(nothing_mineable(&devices));
+    }
+
+    #[test]
+    fn one_mineable_device_is_enough_to_keep_the_miner_offered() {
+        let devices = vec![
+            device("Radeon RX 580", Some(false)),
+            device("RTX 3060", Some(true)),
+        ];
+        assert!(!nothing_mineable(&devices));
+    }
+
+    #[test]
+    fn unknown_capability_and_no_devices_both_keep_the_miner_offered() {
+        // Unknown is not a refusal: a probe that could not answer must not hide the miner.
+        assert!(!nothing_mineable(&[device("RTX 3060", None)]));
+        // An empty inventory is a detection failure, handled separately.
+        assert!(!nothing_mineable(&[]));
     }
 
     #[tokio::test]

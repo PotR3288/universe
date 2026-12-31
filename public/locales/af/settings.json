@@ -57,7 +57,8 @@
   "gpu-engine": "Gpu Enjin",
   "gpu-miner-description": {
     "LolMiner": "Geslote-bron C29-myner vir AMD- en NVIDIA-GPU's",
-    "TariMiner": "Oopbron C29-myner vir NVIDIA-GPU's"
+    "TariMiner": "Oopbron C29-myner vir NVIDIA-GPU's",
+    "Edgecase": "Oopbron-C29-myner vir NVIDIA-GPU's"
   },
   "gpu-miner-failed-with": "Het misluk met: {{error}}",
   "gpu-miner-select-placeholder": "Kies GPU-myner",

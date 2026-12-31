@@ -54,7 +54,8 @@ use crate::{
             },
             interface::{GpuMinerInterface, GpuMinerInterfaceTrait},
             miners::{
-                GpuCommonInformation, lolminer::LolMinerGpuMiner, tariminer::TariMinerGpuMiner,
+                GpuCommonInformation, edgecase::EdgecaseGpuMiner, lolminer::LolMinerGpuMiner,
+                tariminer::TariMinerGpuMiner,
             },
         },
         pools::{PoolManagerInterfaceTrait, gpu_pool_manager::GpuPoolManager},
@@ -428,6 +429,7 @@ impl GpuManager {
                 let binary = match self.selected_miner {
                     GpuMinerType::LolMiner => Binaries::LolMiner,
                     GpuMinerType::TariMiner => Binaries::TariMiner,
+                    GpuMinerType::Edgecase => Binaries::Edgecase,
                 };
 
                 // Worker name format depends on the pool
@@ -738,6 +740,9 @@ impl GpuManager {
                 self.gpu_internal_status_channel.clone(),
             )),
             GpuMinerType::TariMiner => GpuMinerInterface::TariMiner(TariMinerGpuMiner::new(
+                self.gpu_internal_status_channel.clone(),
+            )),
+            GpuMinerType::Edgecase => GpuMinerInterface::Edgecase(EdgecaseGpuMiner::new(
                 self.gpu_internal_status_channel.clone(),
             )),
         }

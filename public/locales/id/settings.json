@@ -57,7 +57,8 @@
   "gpu-engine": "Mesin Gpu",
   "gpu-miner-description": {
     "LolMiner": "Penambang C29 sumber tertutup untuk GPU AMD dan NVIDIA",
-    "TariMiner": "Penambang C29 sumber terbuka untuk GPU NVIDIA"
+    "TariMiner": "Penambang C29 sumber terbuka untuk GPU NVIDIA",
+    "Edgecase": "Penambang C29 sumber terbuka untuk GPU NVIDIA"
   },
   "gpu-miner-failed-with": "Gagal dengan: {{error}}",
   "gpu-miner-select-placeholder": "Pilih penambang GPU",

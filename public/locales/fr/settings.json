@@ -57,7 +57,8 @@
   "gpu-engine": "Moteur GPU",
   "gpu-miner-description": {
     "LolMiner": "Mineur C29 à code source fermé pour GPU AMD et NVIDIA",
-    "TariMiner": "Mineur C29 open source pour GPU NVIDIA"
+    "TariMiner": "Mineur C29 open source pour GPU NVIDIA",
+    "Edgecase": "Mineur C29 open source pour GPU NVIDIA"
   },
   "gpu-miner-failed-with": "Échec : {{error}}",
   "gpu-miner-select-placeholder": "Sélectionner un mineur GPU",

@@ -57,7 +57,8 @@
   "gpu-engine": "Gpu 引擎",
   "gpu-miner-description": {
     "LolMiner": "适用于 AMD 和 NVIDIA GPU 的闭源 C29 矿工",
-    "TariMiner": "适用于 NVIDIA GPU 的开源 C29 矿工"
+    "TariMiner": "适用于 NVIDIA GPU 的开源 C29 矿工",
+    "Edgecase": "适用于 NVIDIA GPU 的开源 C29 矿工"
   },
   "gpu-miner-failed-with": "失败原因：{{error}}",
   "gpu-miner-select-placeholder": "选择 GPU 矿工",

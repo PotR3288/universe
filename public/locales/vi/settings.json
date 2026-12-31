@@ -57,7 +57,8 @@
   "gpu-engine": "Engine GPU",
   "gpu-miner-description": {
     "LolMiner": "Trình đào C29 mã nguồn đóng cho GPU AMD và NVIDIA",
-    "TariMiner": "Trình đào C29 mã nguồn mở cho GPU NVIDIA"
+    "TariMiner": "Trình đào C29 mã nguồn mở cho GPU NVIDIA",
+    "Edgecase": "Trình đào C29 mã nguồn mở cho GPU NVIDIA"
   },
   "gpu-miner-failed-with": "Thất bại với lỗi: {{error}}",
   "gpu-miner-select-placeholder": "Chọn trình đào GPU",

@@ -57,7 +57,8 @@
   "gpu-engine": "जीपीयू इंजन",
   "gpu-miner-description": {
     "LolMiner": "AMD और NVIDIA GPU के लिए क्लोज़्ड सोर्स C29 माइनर",
-    "TariMiner": "NVIDIA GPU के लिए ओपन सोर्स C29 माइनर"
+    "TariMiner": "NVIDIA GPU के लिए ओपन सोर्स C29 माइनर",
+    "Edgecase": "NVIDIA GPU के लिए ओपन सोर्स C29 माइनर"
   },
   "gpu-miner-failed-with": "विफल: {{error}}",
   "gpu-miner-select-placeholder": "GPU माइनर चुनें",

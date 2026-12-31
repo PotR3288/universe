@@ -22,6 +22,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod edgecase;
 pub mod lolminer;
 pub mod tariminer;
 

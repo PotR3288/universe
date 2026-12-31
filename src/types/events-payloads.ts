@@ -95,6 +95,7 @@ export interface ProgressTrackerUpdatePayload {
 export enum GpuMinerType {
     LolMiner = 'LolMiner',
     TariMiner = 'TariMiner',
+    Edgecase = 'Edgecase',
 }
 
 export enum CpuMinerType {

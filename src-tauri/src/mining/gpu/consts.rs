@@ -54,6 +54,8 @@ pub enum GpuMinerType {
     LolMiner,
     /// The open source CUDA/HIP C29 miner: <https://github.com/tari-project/TARI.Miner>
     TariMiner,
+    /// The open source CUDA C29 miner: <https://github.com/PotR3288/edgecase>
+    Edgecase,
 }
 
 impl GpuMinerType {
@@ -64,6 +66,7 @@ impl GpuMinerType {
         match name {
             "LolMiner" => Some(GpuMinerType::LolMiner),
             "TariMiner" => Some(GpuMinerType::TariMiner),
+            "Edgecase" => Some(GpuMinerType::Edgecase),
             _ => None,
         }
     }
@@ -79,25 +82,33 @@ impl GpuMinerType {
                 GpuMinerFeature::DeviceExclusion,
                 GpuMinerFeature::SingleDeviceMining,
             ],
+            GpuMinerType::Edgecase => vec![
+                GpuMinerFeature::PoolMining,
+                GpuMinerFeature::DeviceExclusion,
+            ],
         }
     }
 
     pub fn main_algorithm(&self) -> GpuMiningAlgorithm {
         match self {
-            GpuMinerType::LolMiner | GpuMinerType::TariMiner => GpuMiningAlgorithm::C29,
+            GpuMinerType::LolMiner | GpuMinerType::TariMiner | GpuMinerType::Edgecase => {
+                GpuMiningAlgorithm::C29
+            }
         }
     }
 
     pub fn supported_algorithms(&self) -> Vec<GpuMiningAlgorithm> {
         match self {
-            GpuMinerType::LolMiner | GpuMinerType::TariMiner => vec![GpuMiningAlgorithm::C29],
+            GpuMinerType::LolMiner | GpuMinerType::TariMiner | GpuMinerType::Edgecase => {
+                vec![GpuMiningAlgorithm::C29]
+            }
         }
     }
 
     pub fn supported_platforms(&self) -> Vec<CurrentOperatingSystem> {
         match self {
             // TARI.Miner ships GPU backends for Windows and Linux
-            GpuMinerType::LolMiner | GpuMinerType::TariMiner => vec![
+            GpuMinerType::LolMiner | GpuMinerType::TariMiner | GpuMinerType::Edgecase => vec![
                 CurrentOperatingSystem::Windows,
                 CurrentOperatingSystem::Linux,
             ],
@@ -106,7 +117,7 @@ impl GpuMinerType {
 
     pub fn supported_pools(&self) -> Vec<GpuPool> {
         match self {
-            GpuMinerType::LolMiner | GpuMinerType::TariMiner => {
+            GpuMinerType::LolMiner | GpuMinerType::TariMiner | GpuMinerType::Edgecase => {
                 vec![GpuPool::KryptexPoolC29, GpuPool::LuckyPoolC29]
             }
         }
@@ -118,7 +129,9 @@ impl GpuMinerType {
 
     pub fn default_pool(&self) -> Option<GpuPool> {
         match self {
-            GpuMinerType::LolMiner | GpuMinerType::TariMiner => Some(GpuPool::LuckyPoolC29),
+            GpuMinerType::LolMiner | GpuMinerType::TariMiner | GpuMinerType::Edgecase => {
+                Some(GpuPool::LuckyPoolC29)
+            }
         }
     }
 
@@ -141,6 +154,7 @@ impl std::fmt::Display for GpuMinerType {
         let s = match self {
             GpuMinerType::LolMiner => "LolMiner",
             GpuMinerType::TariMiner => "TariMiner",
+            GpuMinerType::Edgecase => "Edgecase",
         };
         write!(f, "{s}")
     }
@@ -189,7 +203,11 @@ impl GpuMiner {
 /// Defines priority of miners to be used when multiple miners are available
 /// The first miner in the list has the highest priority
 /// Used for selecting default or fallback miner
-pub const MINERS_PRIORITY: &[GpuMinerType] = &[GpuMinerType::LolMiner, GpuMinerType::TariMiner];
+pub const MINERS_PRIORITY: &[GpuMinerType] = &[
+    GpuMinerType::LolMiner,
+    GpuMinerType::TariMiner,
+    GpuMinerType::Edgecase,
+];
 
 /// Resolves the miner that should actually be used, given the miner the user picked and the miners
 /// that were successfully initialized on this machine.

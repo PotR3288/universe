@@ -57,7 +57,8 @@
   "gpu-engine": "Gpu Motoru",
   "gpu-miner-description": {
     "LolMiner": "AMD ve NVIDIA GPU'lar için kapalı kaynaklı C29 madencisi",
-    "TariMiner": "NVIDIA GPU'lar için açık kaynaklı C29 madencisi"
+    "TariMiner": "NVIDIA GPU'lar için açık kaynaklı C29 madencisi",
+    "Edgecase": "NVIDIA GPU'lar için açık kaynaklı C29 madenci"
   },
   "gpu-miner-failed-with": "Hata: {{error}}",
   "gpu-miner-select-placeholder": "GPU madencisi seçin",

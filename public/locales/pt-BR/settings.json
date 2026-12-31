@@ -57,7 +57,8 @@
   "gpu-engine": "Motor da GPU",
   "gpu-miner-description": {
     "LolMiner": "Minerador C29 de código fechado para GPUs AMD e NVIDIA",
-    "TariMiner": "Minerador C29 de código aberto para GPUs NVIDIA"
+    "TariMiner": "Minerador C29 de código aberto para GPUs NVIDIA",
+    "Edgecase": "Minerador C29 de código aberto para GPUs NVIDIA"
   },
   "gpu-miner-failed-with": "Falhou com: {{error}}",
   "gpu-miner-select-placeholder": "Selecione o minerador de GPU",

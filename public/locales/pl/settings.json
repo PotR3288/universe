@@ -57,7 +57,8 @@
   "gpu-engine": "Silnik GPU",
   "gpu-miner-description": {
     "LolMiner": "Koparka C29 o zamkniętym kodzie dla GPU AMD i NVIDIA",
-    "TariMiner": "Koparka C29 o otwartym kodzie dla GPU NVIDIA"
+    "TariMiner": "Koparka C29 o otwartym kodzie dla GPU NVIDIA",
+    "Edgecase": "Koparka C29 o otwartym kodzie źródłowym dla GPU NVIDIA"
   },
   "gpu-miner-failed-with": "Błąd: {{error}}",
   "gpu-miner-select-placeholder": "Wybierz koparkę GPU",

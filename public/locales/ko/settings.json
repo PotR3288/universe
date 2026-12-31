@@ -57,7 +57,8 @@
   "gpu-engine": "GPU 엔진",
   "gpu-miner-description": {
     "LolMiner": "AMD 및 NVIDIA GPU용 비공개 소스 C29 채굴기",
-    "TariMiner": "NVIDIA GPU용 오픈 소스 C29 채굴기"
+    "TariMiner": "NVIDIA GPU용 오픈 소스 C29 채굴기",
+    "Edgecase": "NVIDIA GPU용 오픈 소스 C29 채굴기"
   },
   "gpu-miner-failed-with": "실패 원인: {{error}}",
   "gpu-miner-select-placeholder": "GPU 채굴기 선택",

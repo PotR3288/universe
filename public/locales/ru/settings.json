@@ -57,7 +57,8 @@
   "gpu-engine": "Движок GPU",
   "gpu-miner-description": {
     "LolMiner": "Майнер C29 с закрытым исходным кодом для видеокарт AMD и NVIDIA",
-    "TariMiner": "Майнер C29 с открытым исходным кодом для видеокарт NVIDIA"
+    "TariMiner": "Майнер C29 с открытым исходным кодом для видеокарт NVIDIA",
+    "Edgecase": "C29-майнер с открытым исходным кодом для GPU NVIDIA"
   },
   "gpu-miner-failed-with": "Ошибка: {{error}}",
   "gpu-miner-select-placeholder": "Выберите GPU-майнер",

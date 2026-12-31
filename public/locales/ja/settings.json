@@ -57,7 +57,8 @@
   "gpu-engine": "GPUエンジン",
   "gpu-miner-description": {
     "LolMiner": "AMDおよびNVIDIA GPU向けのクローズドソースC29マイナー",
-    "TariMiner": "NVIDIA GPU向けのオープンソースC29マイナー"
+    "TariMiner": "NVIDIA GPU向けのオープンソースC29マイナー",
+    "Edgecase": "NVIDIA GPU 向けのオープンソース C29 マイナー"
   },
   "gpu-miner-failed-with": "失敗しました：{{error}}",
   "gpu-miner-select-placeholder": "GPUマイナーを選択",

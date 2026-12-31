@@ -30,7 +30,7 @@ use uuid::Uuid;
 use crate::LOG_TARGET_APP_LOGIC;
 use crate::mining::CpuConnectionType;
 use crate::mining::cpu::CpuMinerStatus;
-use crate::mining::cpu::consts::CpuMiningProfile;
+use crate::mining::cpu::consts::{CpuMiningProfile, DEFAULT_DONATION_PERCENT};
 use crate::mining::cpu::interface::CpuMinerInterfaceTrait;
 use crate::mining::cpu::miners::status_api::StatusApiMonitor;
 use crate::port_allocator::PortAllocator;
@@ -44,6 +44,7 @@ pub struct XmrigAdapter {
     /// `None` means "let xmrig decide" (the historical Ludicrous behaviour).
     cpu_threads: Option<u32>,
     profile: CpuMiningProfile,
+    donation_percent: u8,
     summary_broadcast: Sender<CpuMinerStatus>,
 }
 
@@ -58,6 +59,7 @@ impl XmrigAdapter {
             http_api_port,
             cpu_threads: None,
             profile: CpuMiningProfile::default(),
+            donation_percent: DEFAULT_DONATION_PERCENT,
             summary_broadcast,
         }
     }
@@ -97,6 +99,11 @@ impl CpuMinerInterfaceTrait for XmrigAdapter {
         profile: CpuMiningProfile,
     ) -> Result<(), anyhow::Error> {
         self.profile = profile;
+        Ok(())
+    }
+
+    async fn load_donation_percent(&mut self, percent: u8) -> Result<(), anyhow::Error> {
+        self.donation_percent = percent;
         Ok(())
     }
 
@@ -178,7 +185,7 @@ impl ProcessAdapter for XmrigAdapter {
 
         args.push(format!("--http-port={}", self.http_api_port));
         args.push(format!("--http-access-token={}", self.http_api_token));
-        args.push("--donate-level=1".to_string());
+        args.push(format!("--donate-level={}", self.donation_percent));
 
         // don't specify threads for ludicrous mode
         if let Some(cpu_threads) = self.cpu_threads {

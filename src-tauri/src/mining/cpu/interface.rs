@@ -55,6 +55,7 @@ pub trait CpuMinerInterfaceTrait: Send + Sync {
     async fn load_threads(&mut self, threads: u32) -> Result<(), anyhow::Error>;
     async fn load_mining_profile(&mut self, profile: CpuMiningProfile)
     -> Result<(), anyhow::Error>;
+    async fn load_donation_percent(&mut self, percent: u8) -> Result<(), anyhow::Error>;
     fn set_summary_broadcast(&mut self, sender: Sender<CpuMinerStatus>);
 }
 
@@ -88,6 +89,12 @@ impl CpuMinerInterfaceTrait for CpuMinerInterface {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.load_mining_profile(profile).await,
             CpuMinerInterface::Xtminer(miner) => miner.load_mining_profile(profile).await,
+        }
+    }
+    async fn load_donation_percent(&mut self, percent: u8) -> Result<(), anyhow::Error> {
+        match self {
+            CpuMinerInterface::Xmrig(miner) => miner.load_donation_percent(percent).await,
+            CpuMinerInterface::Xtminer(miner) => miner.load_donation_percent(percent).await,
         }
     }
     fn set_summary_broadcast(&mut self, sender: Sender<CpuMinerStatus>) {

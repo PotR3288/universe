@@ -23,7 +23,7 @@
 use super::trait_config::{ConfigContentImpl, ConfigImpl};
 use crate::LOG_TARGET_APP_LOGIC;
 use crate::events_emitter::EventsEmitter;
-use crate::mining::cpu::consts::CpuMinerType;
+use crate::mining::cpu::consts::{CpuMinerType, DEFAULT_DONATION_PERCENT, MAX_DONATION_PERCENT};
 use crate::mining::gpu::consts::GpuMinerType;
 use getset::{Getters, Setters};
 use log::{info, warn};
@@ -277,6 +277,10 @@ pub struct ConfigMiningContent {
     gpu_miner_type: GpuMinerType,
     #[serde(default, deserialize_with = "deserialize_cpu_miner_type")]
     cpu_miner_type: CpuMinerType,
+    /// Percentage of mining time donated to the CPU miner's developers and the Tari developer
+    /// community. Clamped to `0..=MAX_DONATION_PERCENT` on read and on write.
+    #[serde(default = "default_donation_percent")]
+    donation_percent: u8,
     squad_override: Option<String>,
     pause_on_battery_mode: PauseOnBatteryModeState,
     is_lolminer_tested: bool,
@@ -348,6 +352,7 @@ impl Default for ConfigMiningContent {
             legacy_gpu_devices_settings: GpuDevicesSettingsByMiner::default(),
             gpu_miner_type: GpuMinerType::default(),
             cpu_miner_type: CpuMinerType::default(),
+            donation_percent: default_donation_percent(),
             pause_on_battery_mode: PauseOnBatteryModeState::Enabled,
             squad_override: None,
             is_lolminer_tested: false,
@@ -415,6 +420,10 @@ where
         warn!(target: LOG_TARGET_APP_LOGIC, "Unknown cpu miner {raw_miner_type} in the mining config, falling back to the default one");
         CpuMinerType::default()
     }))
+}
+
+fn default_donation_percent() -> u8 {
+    DEFAULT_DONATION_PERCENT
 }
 
 impl ConfigContentImpl for ConfigMiningContent {}
@@ -495,6 +504,12 @@ impl ConfigMiningContent {
         self.update_gpu_devices_settings(miner_type, |settings| {
             settings.set_excluded(device_id, false);
         })
+    }
+
+    /// The donation percentage in force: what the dial offers at most, even if the file holds more
+    /// (an older build, a hand-edited config). Universe's cap, not the miner's.
+    pub fn effective_donation_percent(&self) -> u8 {
+        self.donation_percent.min(MAX_DONATION_PERCENT)
     }
 
     pub fn get_selected_cpu_usage_percentage(&self) -> u32 {
@@ -1067,5 +1082,21 @@ mod tests {
             serde_json::from_str(&serialized).expect("valid mining config");
 
         assert_eq!(*deserialized.gpu_miner_type(), GpuMinerType::TariMiner);
+    }
+
+    #[test]
+    fn test_donation_defaults_to_one_percent() {
+        let content = ConfigMiningContent::default();
+        assert_eq!(content.effective_donation_percent(), 1);
+    }
+
+    #[test]
+    fn test_donation_above_the_dial_cap_is_clamped_on_read() {
+        let mut content = ConfigMiningContent::default();
+        content.donation_percent = 30;
+        assert_eq!(content.effective_donation_percent(), MAX_DONATION_PERCENT);
+
+        content.donation_percent = 0;
+        assert_eq!(content.effective_donation_percent(), 0);
     }
 }

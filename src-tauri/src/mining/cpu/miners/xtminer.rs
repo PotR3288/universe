@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use crate::mining::CpuConnectionType;
 use crate::mining::cpu::CpuMinerStatus;
-use crate::mining::cpu::consts::CpuMiningProfile;
+use crate::mining::cpu::consts::{CpuMiningProfile, DEFAULT_DONATION_PERCENT};
 use crate::mining::cpu::interface::CpuMinerInterfaceTrait;
 use crate::mining::cpu::miners::status_api::StatusApiMonitor;
 use crate::port_allocator::PortAllocator;
@@ -41,6 +41,7 @@ pub struct XtminerAdapter {
     http_api_port: u16,
     cpu_threads: Option<u32>,
     profile: CpuMiningProfile,
+    donation_percent: u8,
     summary_broadcast: Sender<CpuMinerStatus>,
 }
 
@@ -55,6 +56,7 @@ impl XtminerAdapter {
             http_api_port,
             cpu_threads: None,
             profile: CpuMiningProfile::default(),
+            donation_percent: DEFAULT_DONATION_PERCENT,
             summary_broadcast,
         }
     }
@@ -91,6 +93,11 @@ impl CpuMinerInterfaceTrait for XtminerAdapter {
         profile: CpuMiningProfile,
     ) -> Result<(), anyhow::Error> {
         self.profile = profile;
+        Ok(())
+    }
+
+    async fn load_donation_percent(&mut self, percent: u8) -> Result<(), anyhow::Error> {
+        self.donation_percent = percent;
         Ok(())
     }
 
@@ -144,7 +151,7 @@ impl ProcessAdapter for XtminerAdapter {
         // The miner documents that a token on its command line is readable by any local user.
         let mut envs = HashMap::new();
         envs.insert("XTMINER_API_TOKEN".to_string(), self.http_api_token.clone());
-        args.push("--donation-percent=1".to_string());
+        args.push(format!("--donation-percent={}", self.donation_percent));
 
         if let Some(cpu_threads) = self.cpu_threads {
             args.push(format!("--threads={cpu_threads}"));

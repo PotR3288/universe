@@ -164,6 +164,13 @@ impl StatusMonitor for StatusApiMonitor {
 pub(crate) struct Summary {
     pub(crate) connection: Connection,
     pub(crate) hashrate: Hashrate,
+    #[serde(default)]
+    pub(crate) donation: Option<Donation>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct Donation {
+    pub(crate) percent: f64,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -227,6 +234,7 @@ impl StatusApiMonitor {
             connection: CpuMinerConnectionStatus {
                 is_connected: body.connection.uptime > 0,
             },
+            donation_percent: body.donation.map(|donation| donation.percent),
         })
     }
 }

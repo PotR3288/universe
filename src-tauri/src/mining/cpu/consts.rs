@@ -22,6 +22,12 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Universe's own cap on what a CPU miner may donate, in percent. The miners accept more; the dial
+/// never offers it.
+pub const MAX_DONATION_PERCENT: u8 = 5;
+/// The donation percentage when the user has never touched the dial.
+pub const DEFAULT_DONATION_PERCENT: u8 = 1;
+
 #[derive(Eq, Hash, PartialEq, Clone, Deserialize, Serialize, Debug, Default)]
 pub enum CpuMinerType {
     /// The RandomX miner that ships with Universe: <https://github.com/xmrig/xmrig>

@@ -45,7 +45,7 @@ use crate::events_manager::EventsManager;
 use crate::internal_wallet::{
     InternalWallet, mnemonic_to_tari_cipher_seed, owned_wallet_for_pin_recovery,
 };
-use crate::mining::cpu::consts::CpuMinerType;
+use crate::mining::cpu::consts::{CpuMinerType, MAX_DONATION_PERCENT};
 use crate::mining::cpu::manager::CpuManager;
 use crate::mining::gpu::consts::GpuMinerType;
 use crate::mining::gpu::manager::GpuManager;
@@ -1577,6 +1577,28 @@ pub async fn switch_gpu_miner(gpu_miner_type: GpuMinerType) -> Result<(), String
 
     if timer.elapsed() > MAX_ACCEPTABLE_COMMAND_TIME {
         warn!(target: LOG_TARGET_APP_LOGIC, "switch_gpu_miner took too long: {:?}", timer.elapsed());
+    }
+
+    Ok(())
+}
+
+/// Sets how much of the CPU miners' time is donated, in percent.
+///
+/// Clamped to `0..=MAX_DONATION_PERCENT` rather than rejected: the dial cannot ask for more, so a
+/// larger value can only come from an edited config file or a stale frontend, and silently mining
+/// at 30% donations is worse than clamping what was asked for.
+#[tauri::command]
+pub async fn set_donation_percent(percent: u8) -> Result<(), String> {
+    let timer = Instant::now();
+    let clamped = percent.min(MAX_DONATION_PERCENT);
+
+    ConfigMining::update_field(ConfigMiningContent::set_donation_percent, clamped)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Applies to the next start; a running miner keeps the percentage it was launched with.
+    if timer.elapsed() > MAX_ACCEPTABLE_COMMAND_TIME {
+        warn!(target: LOG_TARGET_APP_LOGIC, "set_donation_percent took too long: {:?}", timer.elapsed());
     }
 
     Ok(())

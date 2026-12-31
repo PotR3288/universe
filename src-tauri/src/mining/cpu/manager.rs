@@ -327,6 +327,10 @@ impl CpuManager {
                 .adapter
                 .load_mining_profile(profile)
                 .await?;
+            self.process_watcher
+                .adapter
+                .load_donation_percent(mining_config.effective_donation_percent())
+                .await?;
 
             self.process_watcher
                 .start(

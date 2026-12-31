@@ -564,6 +564,7 @@ fn main() {
             commands::stop_gpu_mining,
             commands::switch_gpu_miner,
             commands::switch_cpu_miner,
+            commands::set_donation_percent,
             commands::toggle_cpu_pool_mining,
             commands::toggle_gpu_pool_mining,
             commands::proceed_with_update,

@@ -33,6 +33,9 @@ pub struct CpuMinerStatus {
     pub hash_rate: f64,
     pub estimated_earnings: u64,
     pub connection: CpuMinerConnectionStatus,
+    /// The donation percentage the miner reports as actually in force. `None` when the miner does
+    /// not report one, which is the case for the bundled worker.
+    pub donation_percent: Option<f64>,
 }
 
 impl Default for CpuMinerStatus {
@@ -44,6 +47,7 @@ impl Default for CpuMinerStatus {
             connection: CpuMinerConnectionStatus {
                 is_connected: false,
             },
+            donation_percent: None,
         }
     }
 }

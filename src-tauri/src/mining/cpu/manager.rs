@@ -20,6 +20,11 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::System::Threading::{
+    GetActiveProcessorCount, GetMaximumProcessorGroupCount,
+};
+
 use std::{sync::LazyLock, thread};
 
 use log::{error, info};
@@ -306,12 +311,13 @@ impl CpuManager {
             // decides which switches express them.
             let (threads, profile) = if cpu_usage_percentage <= 1 {
                 (
-                    Self::determine_number_of_cores_to_use(10).await,
+                    self.determine_number_of_cores_to_use(10).await,
                     CpuMiningProfile::Eco,
                 )
             } else {
                 (
-                    Self::determine_number_of_cores_to_use(cpu_usage_percentage).await,
+                    self.determine_number_of_cores_to_use(cpu_usage_percentage)
+                        .await,
                     CpuMiningProfile::Fast,
                 )
             };
@@ -404,9 +410,52 @@ impl CpuManager {
         }
     }
 
-    async fn determine_number_of_cores_to_use(cpu_usage_percentage: u32) -> u32 {
-        let max_cpu_available = thread::available_parallelism();
-        let max_cpu_available = match max_cpu_available {
+    async fn determine_number_of_cores_to_use(&self, cpu_usage_percentage: u32) -> u32 {
+        let max_cpu_available =
+            Self::max_logical_processors(self.selected_miner.spans_processor_groups());
+
+        // LocalNet's difficulty is 1, so every hash is a block the node has to process. On a 64
+        // core CI runner the Eco share alone is 6 threads, enough block submissions to swamp the
+        // node whenever the host is busy. Test builds mine with a single thread.
+        let cpu_cores_to_use = if cfg!(feature = "test-mode") {
+            1
+        } else {
+            Self::cores_from_percentage(max_cpu_available, cpu_usage_percentage)
+        };
+
+        info!(target: LOG_TARGET_APP_LOGIC, "Using {cpu_cores_to_use} CPU cores for mining");
+
+        cpu_cores_to_use
+    }
+
+    /// The requested percentage of the machine, never zero and never more than it has.
+    fn cores_from_percentage(max_cpu_available: u32, cpu_usage_percentage: u32) -> u32 {
+        let max_cpu_available = max_cpu_available.max(1);
+        max_cpu_available
+            .saturating_mul(cpu_usage_percentage)
+            .saturating_div(100)
+            .clamp(1, max_cpu_available)
+    }
+
+    /// How many threads the machine has, as far as the selected miner can use them.
+    ///
+    /// `std::thread::available_parallelism` reports the first Windows processor group only (64
+    /// threads), so a group-aware miner is offered the sum across groups instead. The bundled worker
+    /// keeps the capped count: its thread placement across groups is unverified, and asking it for
+    /// more than one group's worth would oversubscribe the first.
+    fn max_logical_processors(spans_processor_groups: bool) -> u32 {
+        #[cfg(target_os = "windows")]
+        if spans_processor_groups {
+            let total = Self::processor_group_threads();
+            if total > 0 {
+                info!(target: LOG_TARGET_APP_LOGIC, "Available CPU cores: {total} (all processor groups)");
+                return total;
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = spans_processor_groups;
+
+        match thread::available_parallelism() {
             Ok(available_cpus) => {
                 info!(target:LOG_TARGET_APP_LOGIC, "Available CPU cores: {available_cpus}");
                 u32::try_from(available_cpus.get()).unwrap_or(1)
@@ -415,23 +464,17 @@ impl CpuManager {
                 error!("Available CPU cores: Unknown, error: {err}");
                 1
             }
-        };
+        }
+    }
 
-        // LocalNet's difficulty is 1, so every xmrig hash is a block the node has to process. On
-        // a 64 core CI runner the Eco share alone is 6 threads, enough block submissions to swamp
-        // the node whenever the host is busy. Test builds mine with a single thread.
-        let cpu_cores_to_use = if cfg!(feature = "test-mode") {
-            1
-        } else {
-            max_cpu_available
-                .saturating_mul(cpu_usage_percentage)
-                .saturating_div(100)
-                .clamp(1, max_cpu_available)
-        };
-
-        info!(target: LOG_TARGET_APP_LOGIC, "Using {cpu_cores_to_use} CPU cores for mining");
-
-        cpu_cores_to_use
+    #[cfg(target_os = "windows")]
+    fn processor_group_threads() -> u32 {
+        let group_count = unsafe { GetMaximumProcessorGroupCount() };
+        let mut total: u32 = 0;
+        for group in 0..group_count {
+            total = total.saturating_add(unsafe { GetActiveProcessorCount(group) });
+        }
+        total
     }
 
     pub async fn stop_mining(&mut self) -> Result<(), anyhow::Error> {
@@ -557,7 +600,30 @@ fn solo_mining_address(monero_address: String) -> Result<String, anyhow::Error> 
 
 #[cfg(test)]
 mod tests {
-    use super::solo_mining_address;
+    use super::{CpuManager, solo_mining_address};
+    use crate::mining::cpu::consts::CpuMinerType;
+
+    #[test]
+    fn test_cores_from_percentage_is_the_share_of_the_machine() {
+        assert_eq!(CpuManager::cores_from_percentage(64, 50), 32);
+        assert_eq!(CpuManager::cores_from_percentage(64, 100), 64);
+        // The case the capped count could never express: more threads than one processor group.
+        assert_eq!(CpuManager::cores_from_percentage(128, 100), 128);
+        assert_eq!(CpuManager::cores_from_percentage(128, 10), 12);
+    }
+
+    #[test]
+    fn test_cores_from_percentage_never_returns_zero() {
+        assert_eq!(CpuManager::cores_from_percentage(1, 1), 1);
+        assert_eq!(CpuManager::cores_from_percentage(128, 0), 1);
+        assert_eq!(CpuManager::cores_from_percentage(0, 50), 1);
+    }
+
+    #[test]
+    fn test_only_the_group_aware_miner_is_offered_every_group() {
+        assert!(CpuMinerType::Xtminer.spans_processor_groups());
+        assert!(!CpuMinerType::Xmrig.spans_processor_groups());
+    }
 
     #[test]
     fn test_solo_mining_address_blank_address_errors_with_where_to_set_it() {

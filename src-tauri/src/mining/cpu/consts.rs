@@ -44,6 +44,16 @@ impl CpuMinerType {
     }
 }
 
+impl CpuMinerType {
+    /// Whether this miner places its threads across Windows processor groups.
+    ///
+    /// `std::thread::available_parallelism` stops at the first group (64 threads), so only a miner
+    /// that spans groups can use the whole machine — and only such a miner may be asked for more.
+    pub fn spans_processor_groups(&self) -> bool {
+        matches!(self, CpuMinerType::Xtminer)
+    }
+}
+
 impl std::fmt::Display for CpuMinerType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {

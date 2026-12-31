@@ -105,6 +105,15 @@ const DEVICE_LIST_TIMEOUT: Duration = Duration::from_secs(30);
 /// only fires when the whole run is wedged.
 const CAPABILITY_PROBE_TIMEOUT: Duration = Duration::from_secs(240);
 
+/// How long a just-started miner may report no graphs/s before it is treated as stalled.
+///
+/// edgecase publishes an honest window rate: `hashrate.total` is `null` until the first
+/// `mining.hashrate_windows` entry (30 s by default) has elapsed, and the solver has to
+/// connect and initialise before that. The watcher restarts a miner on `Unhealthy`, which
+/// would throw away the warm-up and start the same wait again, so zeros inside this window
+/// are `Initializing`.
+const STARTUP_GRACE_PERIOD: Duration = Duration::from_secs(120);
+
 #[derive(Default)]
 pub struct EdgecaseGpuMiner {
     pub tari_address: Option<String>,
@@ -637,6 +646,7 @@ impl ProcessAdapter for EdgecaseGpuMiner {
                 http_api_port: api_port,
                 access_token: Arc::new(api_token),
                 gpu_status_sender: self.gpu_status_sender.clone(),
+                has_hashed: Arc::new(AtomicBool::new(false)),
             }),
         ))
     }
@@ -655,6 +665,9 @@ pub struct EdgecaseGpuMinerStatusMonitor {
     http_api_port: u16,
     access_token: Arc<String>,
     gpu_status_sender: Sender<GpuMinerStatus>,
+    /// Whether this miner instance has ever reported a positive rate. Before that, a zero
+    /// reading means the first window is still filling; after it, zero means the miner stalled.
+    has_hashed: Arc<AtomicBool>,
 }
 
 /// Same rule as the other GPU miners: fall back to another miner after three minutes of
@@ -667,6 +680,9 @@ impl StatusMonitor for EdgecaseGpuMinerStatusMonitor {
         &self,
         duration_since_last_healthy_status: Duration,
     ) -> Result<HandleUnhealthyResult, anyhow::Error> {
+        // The watcher reuses this monitor across restarts, so a fresh miner starts its
+        // first-window wait again; without the reset its first zeros read as a stall.
+        self.has_hashed.store(false, Ordering::Relaxed);
         info!(
             target: LOG_TARGET_STATUSES,
             "Handling unhealthy status for Edgecase | Duration since last healthy status: {:?}",
@@ -696,49 +712,66 @@ impl StatusMonitor for EdgecaseGpuMinerStatusMonitor {
         Ok(HandleUnhealthyResult::Continue)
     }
 
-    async fn check_health(&self, _uptime: Duration, timeout_duration: Duration) -> HealthStatus {
-        let status = match tokio::time::timeout(timeout_duration, self.status()).await {
-            Ok(inner) => inner,
+    async fn check_health(&self, uptime: Duration, timeout_duration: Duration) -> HealthStatus {
+        let summary = match tokio::time::timeout(timeout_duration, self.fetch_summary()).await {
+            Ok(Ok(summary)) => summary,
+            Ok(Err(error)) => {
+                warn!(target: LOG_TARGET_STATUSES, "Edgecase summary unreachable: {error}");
+                self.send_default_status();
+                return HealthStatus::Unhealthy;
+            }
             Err(_) => {
                 warn!(target: LOG_TARGET_STATUSES, "Timeout error in Edgecase check_health");
-                let _ = self
-                    .gpu_status_sender
-                    .send(GpuMinerStatus::default_with_algorithm(
-                        GpuMinerType::Edgecase.main_algorithm(),
-                    ));
+                self.send_default_status();
                 return HealthStatus::Unhealthy;
             }
         };
 
-        match status {
-            Ok(status) => {
-                let _ = self.gpu_status_sender.send(status.clone());
-                if status.hash_rate > 0.0 {
-                    if !GpuManager::read().await.is_current_miner_healthy().await {
-                        info!(target: LOG_TARGET_STATUSES, "Marking current miner as healthy again");
-                        let _unused = GpuManager::write().await.handle_healthy_miner().await;
-                    }
-                    HealthStatus::Healthy
-                } else {
-                    HealthStatus::Unhealthy
-                }
-            }
-            Err(_) => {
-                let _ = self
-                    .gpu_status_sender
-                    .send(GpuMinerStatus::default_with_algorithm(
-                        GpuMinerType::Edgecase.main_algorithm(),
-                    ));
-                HealthStatus::Unhealthy
+        // `None` while the first window is still filling, which is not a zero rate.
+        let rate = summary.hashrate.total_rate();
+        let _ = self.gpu_status_sender.send(GpuMinerStatus {
+            is_mining: true,
+            estimated_earnings: 0,
+            hash_rate: round_rate(rate.unwrap_or(0.0)),
+            algorithm: GpuMinerType::Edgecase.main_algorithm(),
+        });
+
+        let health = resolve_health_status(uptime, rate, self.has_hashed.load(Ordering::Relaxed));
+        if health == HealthStatus::Healthy {
+            self.has_hashed.store(true, Ordering::Relaxed);
+            if !GpuManager::read().await.is_current_miner_healthy().await {
+                info!(target: LOG_TARGET_STATUSES, "Marking current miner as healthy again");
+                let _unused = GpuManager::write().await.handle_healthy_miner().await;
             }
         }
+        health
     }
 }
 
+/// What a health check should report, given how long the miner has been up, the rate the
+/// summary carried (`None` until the first window closes) and whether it has ever hashed.
+/// Split out from `check_health` so the policy can be tested without a miner.
+fn resolve_health_status(uptime: Duration, rate: Option<f64>, has_hashed: bool) -> HealthStatus {
+    if matches!(rate, Some(rate) if rate > 0.0) {
+        return HealthStatus::Healthy;
+    }
+    if !has_hashed && uptime < STARTUP_GRACE_PERIOD {
+        return HealthStatus::Initializing;
+    }
+    HealthStatus::Unhealthy
+}
+
 impl EdgecaseGpuMinerStatusMonitor {
-    /// Polls edgecase's xmrig-shaped `GET /2/summary` and maps graphs/s into `GpuMinerStatus`.
-    #[allow(clippy::cast_possible_truncation)]
-    pub async fn status(&self) -> Result<GpuMinerStatus, anyhow::Error> {
+    fn send_default_status(&self) {
+        let _ = self
+            .gpu_status_sender
+            .send(GpuMinerStatus::default_with_algorithm(
+                GpuMinerType::Edgecase.main_algorithm(),
+            ));
+    }
+
+    /// Polls edgecase's xmrig-shaped `GET /2/summary`.
+    async fn fetch_summary(&self) -> Result<EdgecaseHttpApiSummary, anyhow::Error> {
         let client = reqwest::Client::new();
         let url = format!("http://127.0.0.1:{}/2/summary", self.http_api_port);
         let response = client
@@ -747,15 +780,13 @@ impl EdgecaseGpuMinerStatusMonitor {
             .send()
             .await?;
         let text = response.text().await?;
-        let summary: EdgecaseHttpApiSummary = serde_json::from_str(&text)?;
-
-        Ok(GpuMinerStatus {
-            is_mining: true,
-            estimated_earnings: 0,
-            hash_rate: (summary.hashrate.total_rate() * 100.0).round() / 100.0,
-            algorithm: GpuMinerType::Edgecase.main_algorithm(),
-        })
+        Ok(serde_json::from_str(&text)?)
     }
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn round_rate(rate: f64) -> f64 {
+    (rate * 100.0).round() / 100.0
 }
 
 #[derive(Debug, Deserialize)]
@@ -771,8 +802,11 @@ struct EdgecaseHttpApiHashrate {
 }
 
 impl EdgecaseHttpApiHashrate {
-    fn total_rate(&self) -> f64 {
-        self.total.iter().flatten().sum()
+    /// Sum of the per-backend windows, or `None` while every slot is still `null`: edgecase
+    /// reports no rate rather than 0 until the first window has fully elapsed.
+    fn total_rate(&self) -> Option<f64> {
+        let rates: Vec<f64> = self.total.iter().flatten().copied().collect();
+        (!rates.is_empty()).then(|| rates.iter().sum())
     }
 }
 
@@ -1046,7 +1080,7 @@ mod tests {
                  "cycles_per_s": {"unit": "cycles/s", "total": [315.0]}}}"#,
         )
         .expect("valid summary");
-        assert!((summary.hashrate.total_rate() - 9.75).abs() < f64::EPSILON);
+        assert_eq!(summary.hashrate.total_rate(), Some(9.75));
     }
 
     #[test]
@@ -1054,6 +1088,35 @@ mod tests {
         let summary: EdgecaseHttpApiSummary =
             serde_json::from_str(r#"{"hashrate": {"unit": "graphs/s", "total": [null]}}"#)
                 .expect("valid summary");
-        assert_eq!(summary.hashrate.total_rate(), 0.0);
+        assert_eq!(summary.hashrate.total_rate(), None);
+    }
+
+    #[test]
+    fn the_first_window_is_initializing_not_stalled() {
+        // window still filling, and a 0 that arrived before any rate did
+        for rate in [None, Some(0.0)] {
+            assert_eq!(
+                resolve_health_status(Duration::from_secs(10), rate, false),
+                HealthStatus::Initializing
+            );
+        }
+        assert_eq!(
+            resolve_health_status(Duration::from_secs(10), Some(3.1), false),
+            HealthStatus::Healthy
+        );
+    }
+
+    #[test]
+    fn a_silent_miner_past_the_grace_period_is_unhealthy() {
+        for rate in [None, Some(0.0)] {
+            assert_eq!(
+                resolve_health_status(STARTUP_GRACE_PERIOD, rate, false),
+                HealthStatus::Unhealthy
+            );
+            assert_eq!(
+                resolve_health_status(Duration::from_secs(10), rate, true),
+                HealthStatus::Unhealthy
+            );
+        }
     }
 }

@@ -37,6 +37,7 @@ pub enum BinaryPlatformAssets {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Binaries {
     Xmrig,
+    Xtminer,
     MergeMiningProxy,
     MinotariNode,
     Tor,
@@ -48,6 +49,7 @@ impl Binaries {
     pub fn name(&self) -> &str {
         match self {
             Binaries::Xmrig => "xmrig",
+            Binaries::Xtminer => "xtminer",
             Binaries::MergeMiningProxy => "mmproxy",
             Binaries::MinotariNode => "minotari_node",
             Binaries::Tor => "tor",
@@ -60,6 +62,7 @@ impl Binaries {
     pub fn from_name(name: &str) -> Self {
         match name {
             "xmrig" => Binaries::Xmrig,
+            "xtminer" => Binaries::Xtminer,
             "mmproxy" => Binaries::MergeMiningProxy,
             "minotari_node" => Binaries::MinotariNode,
             "tor" => Binaries::Tor,
@@ -80,11 +83,30 @@ impl Binaries {
         path.clone()
     }
 
+    fn platform_slug() -> &'static str {
+        match PlatformUtils::detect_current_os() {
+            CurrentOperatingSystem::Windows => "windows-x86_64",
+            CurrentOperatingSystem::Linux => "linux-x86_64",
+            CurrentOperatingSystem::MacOS => {
+                if cfg!(target_arch = "aarch64") {
+                    "macos-aarch64"
+                } else {
+                    "macos-x86_64"
+                }
+            }
+        }
+    }
+
     pub fn binary_file_name(self, version: String) -> PathBuf {
         match self {
             Binaries::Xmrig => {
                 let file_name = format!("xmrig-{version}");
                 Self::append_exe_if_windows(&mut PathBuf::from(file_name).join("xmrig"))
+            }
+            // The archive's top level directory is named for the target.
+            Binaries::Xtminer => {
+                let file_name = format!("xtminer-v{version}-{}", Self::platform_slug());
+                Self::append_exe_if_windows(&mut PathBuf::from(file_name).join("xtminer"))
             }
             Binaries::MergeMiningProxy => {
                 let file_name = "minotari_merge_mining_proxy";
@@ -136,6 +158,20 @@ impl Binaries {
                 }
                 BinaryPlatformAssets::MacOSArm64 => {
                     format!("xmrig-{version}-macos-arm64.tar.gz")
+                }
+            },
+            Binaries::Xtminer => match platform {
+                BinaryPlatformAssets::LinuxX64 => {
+                    format!("xtminer-v{version}-linux-x86_64.tar.gz")
+                }
+                BinaryPlatformAssets::WindowsX64 => {
+                    format!("xtminer-v{version}-windows-x86_64.zip")
+                }
+                BinaryPlatformAssets::MacOSX64 => {
+                    format!("xtminer-v{version}-macos-x86_64.tar.gz")
+                }
+                BinaryPlatformAssets::MacOSArm64 => {
+                    format!("xtminer-v{version}-macos-aarch64.tar.gz")
                 }
             },
             Binaries::Tor => match platform {

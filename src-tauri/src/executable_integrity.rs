@@ -209,6 +209,7 @@ pub fn verify_launch_path(path: &Path, selected_network: &str) -> io::Result<()>
     }
     let binary = match repo.as_str() {
         "xmrig" => "xmrig",
+        "xtminer" => "xtminer",
         "lolMiner-releases" => "lolminer",
         "TARI.Miner" => "tariminer",
         "tor-binaries" => "tor",

@@ -97,6 +97,11 @@ export enum GpuMinerType {
     TariMiner = 'TariMiner',
 }
 
+export enum CpuMinerType {
+    Xmrig = 'Xmrig',
+    Xtminer = 'Xtminer',
+}
+
 export enum GpuMinerFeature {
     SoloMining = 'SoloMining',
     PoolMining = 'PoolMining',

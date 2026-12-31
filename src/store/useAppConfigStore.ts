@@ -9,7 +9,7 @@ import {
     ConfigWallet,
     PauseOnBatteryModeState,
 } from '@app/types/configs';
-import { WalletUIMode } from '@app/types/events-payloads';
+import { CpuMinerType, WalletUIMode } from '@app/types/events-payloads';
 
 type UIConfigStoreState = Partial<ConfigUI> & {
     visualModeToggleLoading: boolean;
@@ -24,6 +24,7 @@ const configWalletInitialState: ConfigWallet = {
 const configMininigInitialState: ConfigMining = {
     created_at: '',
     cpu_mining_enabled: true,
+    cpu_miner_type: CpuMinerType.Xmrig,
     gpu_mining_enabled: true,
     mine_on_app_start: false,
     mining_modes: {},

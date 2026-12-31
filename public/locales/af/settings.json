@@ -15,6 +15,12 @@
   "connected-to-tari": "Gekoppel aan die Tari Netwerk",
   "control-port": "Beheerpoort",
   "cpu-mining-enabled": "SVE Mynbou",
+  "cpu-miners": "CPU Miner",
+  "cpu-miner-select-placeholder": "Select CPU miner",
+  "cpu-miner-description": {
+    "Xmrig": "Open source RandomX miner, bundled with Universe",
+    "Xtminer": "Open source RandomX miner, faster on many-core and Windows machines"
+  },
   "custom-power-levels": {
     "cpu-power-level": "SVE Krag",
     "cpu-warning": "Hoë SVE-gebruik kan oorverhitting veroorsaak, energieverbruik verhoog, en kan oor tyd tot hardeware skade lei. Monitor asseblief gebruik om veilige en doeltreffende werking te verseker.",

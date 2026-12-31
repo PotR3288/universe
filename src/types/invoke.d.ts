@@ -16,7 +16,7 @@ import { ExchangeMiner } from './exchange';
 import { ActiveTapplet } from './tapplets/tapplet.types';
 import { SchedulerEventTiming, SchedulerEventType } from './mining/schedule.ts';
 import { Language } from '../i18initializer.ts';
-import { EffectiveL1PaymentId } from './events-payloads.ts';
+import { CpuMinerType, EffectiveL1PaymentId } from './events-payloads.ts';
 
 declare module '@tauri-apps/api/core' {
     function invoke(
@@ -170,6 +170,7 @@ declare module '@tauri-apps/api/core' {
     function invoke(param: 'restart_phases', payload: { phases: SetupPhase[] }): Promise<void>;
     function invoke(param: 'list_connected_peers'): Promise<string[]>;
     function invoke(param: 'switch_gpu_miner', payload: { gpuMinerType: GpuMinerType }): Promise<void>;
+    function invoke(param: 'switch_cpu_miner', payload: { cpuMinerType: CpuMinerType }): Promise<void>;
     function invoke(param: 'include_devices_of_unusable_gpu_miners'): Promise<void>;
 
     function invoke(param: 'set_feedback_fields', payload: { feedbackType: string; wasSent: boolean }): Promise<void>;

@@ -15,6 +15,12 @@
   "connected-to-tari": "Terhubung ke Jaringan Tari",
   "control-port": "Port Kontrol",
   "cpu-mining-enabled": "Penambangan CPU",
+  "cpu-miners": "CPU Miner",
+  "cpu-miner-select-placeholder": "Select CPU miner",
+  "cpu-miner-description": {
+    "Xmrig": "Open source RandomX miner, bundled with Universe",
+    "Xtminer": "Open source RandomX miner, faster on many-core and Windows machines"
+  },
   "custom-power-levels": {
     "cpu-power-level": "Daya CPU",
     "cpu-warning": "Penggunaan CPU yang tinggi dapat menyebabkan panas berlebih, meningkatkan konsumsi energi, dan dapat menyebabkan kerusakan perangkat keras seiring waktu. Harap pantau penggunaan untuk memastikan operasi yang aman dan efisien.",

@@ -22,6 +22,7 @@ import {
 import { setError } from './appStateStoreActions.ts';
 import { loadAnimation, setUITheme, updateSetMiningModeAsSchedulerEventMode } from './uiStoreActions';
 import { displayMode } from '../types';
+import { CpuMinerType } from '@app/types/events-payloads.ts';
 import {
     BasePoolData,
     ConfigMcp,
@@ -186,6 +187,34 @@ export const setCpuMiningEnabled = async (enabled: boolean) => {
         }
     }
 };
+export const switchCpuMiner = async (cpuMinerType: CpuMinerType) => {
+    const previousMiner = useConfigMiningStore.getState().cpu_miner_type;
+    if (previousMiner === cpuMinerType) return;
+
+    useConfigMiningStore.setState((c) => ({ ...c, cpu_miner_type: cpuMinerType }));
+
+    const anyMiningInitiated =
+        useMiningStore.getState().isCpuMiningInitiated || useMiningStore.getState().isGpuMiningInitiated;
+    const isCpuMiningInitiated = useMiningStore.getState().isCpuMiningInitiated;
+    const cpuMining = useMiningMetricsStore.getState().cpu_mining_status.is_mining;
+
+    try {
+        // The backend fetches the newly selected miner's binary, which takes as long as the
+        // download does; CPU mining is restarted afterwards so it runs the miner just chosen.
+        if (cpuMining || isCpuMiningInitiated) {
+            await stopCpuMining();
+        }
+        await invoke('switch_cpu_miner', { cpuMinerType });
+        if (anyMiningInitiated) {
+            await startCpuMining();
+        }
+    } catch (e) {
+        console.error('Could not switch CPU miner', e);
+        setError('Could not change CPU miner');
+        useConfigMiningStore.setState((c) => ({ ...c, cpu_miner_type: previousMiner }));
+    }
+};
+
 export const setGpuMiningEnabled = async (enabled: boolean) => {
     useConfigMiningStore.setState((c) => ({ ...c, gpu_mining_enabled: enabled }));
     const anyMiningInitiated =

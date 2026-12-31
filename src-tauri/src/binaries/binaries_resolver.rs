@@ -145,6 +145,19 @@ impl BinaryResolver {
         );
 
         binary_manager.insert(
+            Binaries::Edgecase,
+            BinaryManager::new(
+                Binaries::Edgecase.name().to_string(),
+                None,
+                Box::new(GithubReleasesAdapter {
+                    repo: "edgecase".to_string(),
+                    owner: "PotR3288".to_string(),
+                    checksum_source: ChecksumSource::SharedManifest("SHA256SUMS"),
+                }),
+            ),
+        );
+
+        binary_manager.insert(
             Binaries::LolMiner,
             BinaryManager::new(
                 Binaries::LolMiner.name().to_string(),

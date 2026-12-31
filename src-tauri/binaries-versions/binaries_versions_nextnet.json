@@ -9,9 +9,29 @@
         "tor": "16.0",
         "wallet": "6.3.0 | c0055e8",
         "xmrig": "6.27.0",
-        "xtminer": "0.7.5"
+        "xtminer": "0.7.5",
+        "edgecase": "0.5.4"
     },
     "hashes": {
+        "edgecase": {
+            "version": "0.5.4",
+            "platforms": {
+                "linux-x86_64": {
+                    "edgecase-v0.5.4-linux-x86_64/edgecase": "dc82216c3e9322218bd80b0534e834514bf32e08a7ac33c96bbc15e1c9d5096f",
+                    "edgecase-v0.5.4-linux-x86_64/bin/c29_solver_sm_120": "ed99775d1e61c79ae755ce7b36c3c2d1080a41abd702da4f98a144485bb43df4",
+                    "edgecase-v0.5.4-linux-x86_64/bin/c29_solver_sm_89": "c91510a67913079fa20b27e5e957ef42118814cda7d0d8a1bd1b7a081d0d73b8",
+                    "edgecase-v0.5.4-linux-x86_64/bin/c29_solver": "fc6f321f1aefb432263e61dcfb4ad965bc1225af52c9a2acbabe0f298b3283af",
+                    "edgecase-v0.5.4-linux-x86_64/bin/c29_solver_sm_86": "68300eec2782d0fa87ff05f92263025f1aa9ac68e6cb9dbb6ec8207f51c17e00"
+                },
+                "windows-x86_64": {
+                    "edgecase-v0.5.4-windows-x86_64/edgecase.exe": "1cf3eeff4dee9543bfdc97e0135cd0d13c523667603dc44045e4421014a5000f",
+                    "edgecase-v0.5.4-windows-x86_64/bin/c29_solver_sm_86.exe": "cc7a130513f4ee8585c116c217232bea4531e01f1a28ce4a8934d811de79c022",
+                    "edgecase-v0.5.4-windows-x86_64/bin/c29_solver.exe": "119fec8729a936523169054625f6ffdaee5bac32e119a717e06db3e2a8b70313",
+                    "edgecase-v0.5.4-windows-x86_64/bin/c29_solver_sm_120.exe": "0e92f8cb01871592a691ef0282b6e3344d8b422be013f5d9f207466369ffa3a2",
+                    "edgecase-v0.5.4-windows-x86_64/bin/c29_solver_sm_89.exe": "07b9aa72aa836c231e824169544381f28fad372945d44c364a37fc2adbb32cab"
+                }
+            }
+        },
         "xtminer": {
             "version": "0.7.5",
             "platforms": {

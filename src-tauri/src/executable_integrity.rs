@@ -212,6 +212,7 @@ pub fn verify_launch_path(path: &Path, selected_network: &str) -> io::Result<()>
         "xtminer" => "xtminer",
         "lolMiner-releases" => "lolminer",
         "TARI.Miner" => "tariminer",
+        "edgecase" => "edgecase",
         "tor-binaries" => "tor",
         "tari" => match path.file_stem().and_then(|name| name.to_str()) {
             Some("minotari_node") => "minotari_node",

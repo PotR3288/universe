@@ -29,6 +29,16 @@
         "archive_sha256": "b1b976b97e9a527ceca536f71f6e6cc38e74f5c590033ec9b7a181dbc5829126",
         "checksum_source": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/SHA256SUMS.txt"
     },
+    "edgecase-v0.5.4-linux-x86_64.tar.gz": {
+        "url": "https://github.com/PotR3288/edgecase/releases/download/v0.5.4/edgecase-v0.5.4-linux-x86_64.tar.gz",
+        "archive_sha256": "0d3d8515dea14d02e8495574bfaeb1cf7a42c557fd0a2c823b61450ab2fa25e7",
+        "checksum_source": "https://github.com/PotR3288/edgecase/releases/download/v0.5.4/SHA256SUMS"
+    },
+    "edgecase-v0.5.4-windows-x86_64.zip": {
+        "url": "https://github.com/PotR3288/edgecase/releases/download/v0.5.4/edgecase-v0.5.4-windows-x86_64.zip",
+        "archive_sha256": "1fee0ba20d02cf7f967cadd1d9f0b84aa6fc57ae50e9e92296f5822167fecaa6",
+        "checksum_source": "https://github.com/PotR3288/edgecase/releases/download/v0.5.4/SHA256SUMS"
+    },
     "bridge-v0.6.3.zip": {
         "url": "https://github.com/tari-project/wxtm-bridge-frontend/releases/download/v0.6.3/bridge-v0.6.3.zip",
         "archive_sha256": "3cc4c818593a5270b39260080c10054651d8f80e5f29d6eb3c5112c89581b171",

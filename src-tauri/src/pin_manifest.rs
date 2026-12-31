@@ -41,6 +41,7 @@ pub fn validate_version_records() -> Result<(), String> {
             "tor",
             "bridge",
             "tariminer",
+            "edgecase",
         ] {
             let pins = &data["hashes"][binary];
             if pins["version"].as_str().is_none() || pins["version"] != data["binaries"][binary] {
@@ -60,7 +61,7 @@ pub fn validate_version_records() -> Result<(), String> {
                     vec![&pins["platforms"]]
                 };
             for platforms in networks {
-                let required: &[&str] = if matches!(binary, "lolminer" | "tariminer") {
+                let required: &[&str] = if matches!(binary, "lolminer" | "tariminer" | "edgecase") {
                     &["linux-x86_64", "windows-x86_64"]
                 } else {
                     &[

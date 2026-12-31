@@ -238,6 +238,7 @@ impl BinaryManager {
                 Binaries::BridgeTapplet => &TasksTrackers::current().wallet_phase,
                 Binaries::LolMiner => &TasksTrackers::current().gpu_mining_phase,
                 Binaries::TariMiner => &TasksTrackers::current().gpu_mining_phase,
+                Binaries::Edgecase => &TasksTrackers::current().gpu_mining_phase,
             };
             let binary_name = self.binary_name.clone();
             let shutdown_signal = task_tacker.get_signal().await;

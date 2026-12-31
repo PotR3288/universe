@@ -44,6 +44,7 @@ pub enum Binaries {
     BridgeTapplet,
     LolMiner,
     TariMiner,
+    Edgecase,
 }
 impl Binaries {
     pub fn name(&self) -> &str {
@@ -56,6 +57,7 @@ impl Binaries {
             Binaries::BridgeTapplet => "bridge",
             Binaries::LolMiner => "lolminer",
             Binaries::TariMiner => "tariminer",
+            Binaries::Edgecase => "edgecase",
         }
     }
 
@@ -69,6 +71,7 @@ impl Binaries {
             "bridge" => Binaries::BridgeTapplet,
             "lolminer" => Binaries::LolMiner,
             "tariminer" => Binaries::TariMiner,
+            "edgecase" => Binaries::Edgecase,
             _ => panic!("Unknown binary name: {name}"),
         }
     }
@@ -132,6 +135,11 @@ impl Binaries {
             // matches the GPU we mine with is published by the TARI.Miner adapter
             Binaries::TariMiner => {
                 Self::append_exe_if_windows(&mut selected_backend().relative_binary_path())
+            }
+            // The archive's top level directory is named for the target, as xtminer's is.
+            Binaries::Edgecase => {
+                let file_name = format!("edgecase-v{version}-{}", Self::platform_slug());
+                Self::append_exe_if_windows(&mut PathBuf::from(file_name).join("edgecase"))
             }
         }
     }
@@ -222,6 +230,15 @@ impl Binaries {
                 }
                 BinaryPlatformAssets::WindowsX64 => {
                     format!("TARI.Miner-v{version}-windows.zip")
+                }
+                _ => "Not available for this platform".to_string(),
+            },
+            Binaries::Edgecase => match platform {
+                BinaryPlatformAssets::LinuxX64 => {
+                    format!("edgecase-v{version}-linux-x86_64.tar.gz")
+                }
+                BinaryPlatformAssets::WindowsX64 => {
+                    format!("edgecase-v{version}-windows-x86_64.zip")
                 }
                 _ => "Not available for this platform".to_string(),
             },

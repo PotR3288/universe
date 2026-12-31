@@ -53,6 +53,12 @@ pub trait GpuMinerInterfaceTrait: Send + Sync {
     async fn detect_devices(&mut self) -> Result<(), anyhow::Error>;
     /// The devices found by the last [`Self::detect_devices`] call, empty before it has run.
     fn get_gpu_devices(&self) -> &[GpuCommonInformation];
+    /// What the user's donation dial asks for. Defaulted to a no-op because the other GPU miners
+    /// pin their own rate (lolMiner and TARI.Miner expose no flag for it), so only the adapters
+    /// that can honour it override this.
+    async fn load_donation_percent(&mut self, _donation_percent: u8) -> Result<(), anyhow::Error> {
+        Ok(())
+    }
     async fn load_excluded_devices(
         &mut self,
         _excluded_devices: Vec<u32>,
@@ -140,6 +146,20 @@ impl GpuMinerInterfaceTrait for GpuMinerInterface {
             }
             GpuMinerInterface::Edgecase(miner) => {
                 miner.load_excluded_devices(excluded_devices).await
+            }
+        }
+    }
+
+    async fn load_donation_percent(&mut self, donation_percent: u8) -> Result<(), anyhow::Error> {
+        match self {
+            GpuMinerInterface::LolMiner(miner) => {
+                miner.load_donation_percent(donation_percent).await
+            }
+            GpuMinerInterface::TariMiner(miner) => {
+                miner.load_donation_percent(donation_percent).await
+            }
+            GpuMinerInterface::Edgecase(miner) => {
+                miner.load_donation_percent(donation_percent).await
             }
         }
     }

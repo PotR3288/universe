@@ -463,6 +463,12 @@ impl GpuManager {
                     .adapter
                     .load_excluded_devices(excluded_devices)
                     .await?;
+                self.process_watcher
+                    .adapter
+                    .load_donation_percent(
+                        ConfigMining::content().await.effective_donation_percent(),
+                    )
+                    .await?;
 
                 info!(target: LOG_TARGET_APP_LOGIC, "Starting gpu miner process watcher with binary: {:?}", binary);
 

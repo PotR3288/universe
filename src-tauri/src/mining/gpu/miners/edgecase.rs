@@ -71,6 +71,7 @@ use crate::{
     events_emitter::EventsEmitter,
     mining::{
         GpuConnectionType,
+        cpu::consts::DEFAULT_DONATION_PERCENT,
         gpu::{
             consts::{GpuMinerStatus, GpuMinerType},
             interface::{GpuMinerInterfaceTrait, GpuMinerStatusInterface},
@@ -123,6 +124,9 @@ pub struct EdgecaseGpuMiner {
     pub gpu_status_sender: Sender<GpuMinerStatus>,
     pub gpu_devices: Vec<GpuCommonInformation>,
     pub excluded_devices: Vec<u32>,
+    /// What the user's donation dial asks for. edgecase takes `--donation-percent`, and unlike the
+    /// bundled xmrig a value of 0 really does opt out, so the dial's lowest step is honoured.
+    pub donation_percent: u8,
 }
 
 impl EdgecaseGpuMiner {
@@ -135,6 +139,7 @@ impl EdgecaseGpuMiner {
             gpu_status_sender,
             gpu_devices: vec![],
             excluded_devices: vec![],
+            donation_percent: DEFAULT_DONATION_PERCENT,
         }
     }
 
@@ -183,6 +188,11 @@ impl GpuMinerInterfaceTrait for EdgecaseGpuMiner {
         connection_type: GpuConnectionType,
     ) -> Result<(), anyhow::Error> {
         self.connection_type = Some(connection_type);
+        Ok(())
+    }
+
+    async fn load_donation_percent(&mut self, donation_percent: u8) -> Result<(), anyhow::Error> {
+        self.donation_percent = donation_percent;
         Ok(())
     }
 
@@ -615,6 +625,8 @@ impl ProcessAdapter for EdgecaseGpuMiner {
             );
         }
 
+        args.push(format!("--donation-percent={}", self.donation_percent));
+
         // The solver path is resolved against the installed release, not the working directory: the
         // process runs with its config folder as cwd, where `bin/` does not exist.
         let solver = solver_path(&binary_version_path);
@@ -622,7 +634,13 @@ impl ProcessAdapter for EdgecaseGpuMiner {
         args.push(solver.to_string_lossy().to_string());
         info!(
             target: LOG_TARGET_APP_LOGIC,
-            "Edgecase solver: {}", solver.display()
+            "Edgecase donation: {}%",
+            self.donation_percent
+        );
+        info!(
+            target: LOG_TARGET_APP_LOGIC,
+            "Edgecase solver: {}",
+            solver.display()
         );
 
         #[cfg(target_os = "windows")]
@@ -1081,6 +1099,41 @@ mod tests {
         )
         .expect("valid summary");
         assert_eq!(summary.hashrate.total_rate(), Some(9.75));
+    }
+
+    #[tokio::test]
+    async fn the_donation_dial_reaches_the_command_line() {
+        let (status_sender, _status_receiver) = tokio::sync::watch::channel(
+            GpuMinerStatus::default_with_algorithm(GpuMinerType::Edgecase.main_algorithm()),
+        );
+        let mut miner = EdgecaseGpuMiner::new(status_sender);
+        assert_eq!(miner.donation_percent, DEFAULT_DONATION_PERCENT);
+        // edgecase honours 0 as "off", which is why the dial's lowest step is passed through
+        // rather than being replaced by a floor.
+        miner.load_donation_percent(0).await.unwrap();
+        miner.load_tari_address("1211test").await.unwrap();
+        miner
+            .load_connection_type(GpuConnectionType::Pool {
+                pool_url: "pool.example:1".to_string(),
+            })
+            .await
+            .unwrap();
+
+        let (instance, _monitor) = miner
+            .spawn_inner(
+                PathBuf::from("/tmp/edgecase-test"),
+                PathBuf::from("/tmp/edgecase-test/config"),
+                PathBuf::from("/tmp/edgecase-test/logs"),
+                PathBuf::from("/tmp/edgecase-test/edgecase"),
+                true,
+            )
+            .unwrap();
+
+        let args = &instance.startup_spec.args;
+        assert!(
+            args.iter().any(|arg| arg == "--donation-percent=0"),
+            "{args:?}"
+        );
     }
 
     #[test]

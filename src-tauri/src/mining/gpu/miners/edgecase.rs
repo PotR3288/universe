@@ -143,7 +143,13 @@ impl EdgecaseGpuMiner {
         }
     }
 
-    /// The devices this miner would start on: everything detected, minus the user's exclusions.
+    /// The devices this miner would start on: everything detected, minus the user's exclusions and
+    /// minus anything the probe refused.
+    ///
+    /// The refusal is the point of probing: a device the solver could not allocate on would fail
+    /// at solver init inside `--device`, taking the whole miner down with it, so it is left out of
+    /// the list instead. When nothing is left the solver's own line is what comes back, because
+    /// "no GPU" plus "the solver said why" is the only actionable answer.
     fn devices_to_mine(&self) -> Result<Vec<u32>, anyhow::Error> {
         if self.gpu_devices.is_empty() {
             return Ok(vec![]);
@@ -151,13 +157,33 @@ impl EdgecaseGpuMiner {
         let devices: Vec<u32> = self
             .gpu_devices
             .iter()
+            .filter(|device| device.can_mine())
             .map(|device| device.device_id)
             .filter(|device_id| !self.excluded_devices.contains(device_id))
             .collect();
-        if devices.is_empty() {
+        if !devices.is_empty() {
+            return Ok(devices);
+        }
+
+        let refusals: Vec<String> = self
+            .gpu_devices
+            .iter()
+            .filter(|device| device.is_known_unmineable())
+            .map(|device| {
+                format!(
+                    "device {}: {}",
+                    device.device_id,
+                    device.unsupported_reason.as_deref().unwrap_or("refused")
+                )
+            })
+            .collect();
+        if refusals.is_empty() {
             return Err(crate::mining::MiningError::AllDevicesExcluded.into());
         }
-        Ok(devices)
+        Err(anyhow::anyhow!(
+            "No GPU this miner can mine on: {}",
+            refusals.join("; ")
+        ))
     }
 }
 
@@ -1076,6 +1102,66 @@ mod tests {
         miner.excluded_devices = vec![0, 1];
 
         assert!(miner.devices_to_mine().is_err());
+    }
+
+    #[test]
+    fn a_refused_device_is_not_handed_to_the_miner() {
+        let (sender, _receiver) = tokio::sync::watch::channel(GpuMinerStatus::default());
+        let mut miner = EdgecaseGpuMiner::new(sender);
+        miner.gpu_devices = parse_devices(TWO_DEVICE_PAYLOAD)
+            .iter()
+            .map(Into::into)
+            .collect();
+        // The solver refused device 1 for its own reason.
+        miner.gpu_devices[1].is_mineable = Some(false);
+        miner.gpu_devices[1].unsupported_reason =
+            Some("refusing cleanly: no free memory".to_string());
+
+        assert_eq!(miner.devices_to_mine().expect("devices"), vec![0]);
+    }
+
+    #[test]
+    fn only_unknown_devices_when_every_device_was_refused_reports_the_solver_line() {
+        let (sender, _receiver) = tokio::sync::watch::channel(GpuMinerStatus::default());
+        let mut miner = EdgecaseGpuMiner::new(sender);
+        miner.gpu_devices = parse_devices(TWO_DEVICE_PAYLOAD)
+            .iter()
+            .map(Into::into)
+            .collect();
+        for device in &mut miner.gpu_devices {
+            device.is_mineable = Some(false);
+            device.unsupported_reason =
+                Some(format!("refusing cleanly: device {}", device.device_id));
+        }
+
+        let error = miner
+            .devices_to_mine()
+            .expect_err("no mineable device left");
+        let text = error.to_string();
+        assert!(
+            text.contains("device 0: refusing cleanly: device 0"),
+            "{text}"
+        );
+        assert!(
+            text.contains("device 1: refusing cleanly: device 1"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn an_unprobed_device_is_still_attempted() {
+        let (sender, _receiver) = tokio::sync::watch::channel(GpuMinerStatus::default());
+        let mut miner = EdgecaseGpuMiner::new(sender);
+        miner.gpu_devices = parse_devices(TWO_DEVICE_PAYLOAD)
+            .iter()
+            .map(Into::into)
+            .collect();
+        // No probe answer: capability unknown, which reads as allowed.
+        for device in &mut miner.gpu_devices {
+            device.is_mineable = None;
+        }
+
+        assert_eq!(miner.devices_to_mine().expect("devices"), vec![0, 1]);
     }
 
     #[test]

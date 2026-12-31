@@ -25,6 +25,7 @@ const configMininigInitialState: ConfigMining = {
     created_at: '',
     cpu_mining_enabled: true,
     cpu_miner_type: CpuMinerType.Xmrig,
+    donation_percent: 1,
     gpu_mining_enabled: true,
     mine_on_app_start: false,
     mining_modes: {},

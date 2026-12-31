@@ -187,6 +187,24 @@ export const setCpuMiningEnabled = async (enabled: boolean) => {
         }
     }
 };
+export const setDonationPercent = async (percent: number) => {
+    const previousPercent = useConfigMiningStore.getState().donation_percent;
+    // The dial offers 0-5; anything else is a bug in the caller, not a value to persist.
+    const clamped = Math.min(Math.max(Math.round(percent), 0), 5);
+    if (previousPercent === clamped) return;
+
+    useConfigMiningStore.setState((c) => ({ ...c, donation_percent: clamped }));
+    try {
+        // Takes effect when the miner next starts; a running miner keeps the percentage it was
+        // launched with, and its own report is what the UI shows while it runs.
+        await invoke('set_donation_percent', { percent: clamped });
+    } catch (e) {
+        console.error('Could not set donation percent', e);
+        setError('Could not change donation percentage');
+        useConfigMiningStore.setState((c) => ({ ...c, donation_percent: previousPercent }));
+    }
+};
+
 export const switchCpuMiner = async (cpuMinerType: CpuMinerType) => {
     const previousMiner = useConfigMiningStore.getState().cpu_miner_type;
     if (previousMiner === cpuMinerType) return;

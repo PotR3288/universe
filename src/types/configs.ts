@@ -58,6 +58,7 @@ export interface ConfigMining {
     gpu_devices_settings_by_miner: GpuDevicesSettingsByMiner;
     cpu_mining_enabled: boolean;
     cpu_miner_type: CpuMinerType;
+    donation_percent: number;
     is_gpu_mining_recommended: boolean;
     /** Whether any detected GPU can mine at all. When false, GPU mining cannot be switched on. */
     gpu_mining_available: boolean;

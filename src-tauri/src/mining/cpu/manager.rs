@@ -56,7 +56,7 @@ use crate::{
             CpuMinerStatus,
             consts::{CpuMinerType, CpuMiningProfile},
             interface::{CpuMinerInterface, CpuMinerInterfaceTrait},
-            miners::xmrig::XmrigAdapter,
+            miners::{xmrig::XmrigAdapter, xtminer::XtminerAdapter},
         },
         pools::{PoolManagerInterfaceTrait, cpu_pool_manager::CpuPoolManager},
     },
@@ -298,6 +298,7 @@ impl CpuManager {
             // The binary follows the selected miner, as the GPU manager resolves its own.
             let binary = match &self.selected_miner {
                 CpuMinerType::Xmrig => crate::binaries::Binaries::Xmrig,
+                CpuMinerType::Xtminer => crate::binaries::Binaries::Xtminer,
             };
 
             let mining_config = ConfigMining::content().await;
@@ -364,6 +365,16 @@ impl CpuManager {
     /// switch uses.
     pub async fn switch_miner(&mut self, new_miner: CpuMinerType) -> Result<(), anyhow::Error> {
         info!(target: LOG_TARGET_APP_LOGIC, "Switching cpu miner to: {new_miner}");
+        // The binary for a miner the user has never run is not on disk yet; the
+        // switch is the first place that needs it, and this is the only path that
+        // changes the selected miner.
+        let binary = match &new_miner {
+            CpuMinerType::Xmrig => crate::binaries::Binaries::Xmrig,
+            CpuMinerType::Xtminer => crate::binaries::Binaries::Xtminer,
+        };
+        crate::binaries::binaries_resolver::BinaryResolver::current()
+            .initialize_binary(binary, None)
+            .await?;
         let adapter = Self::resolve_miner_interface(&new_miner);
 
         self.stop_mining().await.ok();
@@ -389,9 +400,11 @@ impl CpuManager {
     }
 
     fn resolve_miner_interface(miner_type: &CpuMinerType) -> CpuMinerInterface {
+        let summary_broadcast = Sender::new(CpuMinerStatus::default());
         match miner_type {
-            CpuMinerType::Xmrig => {
-                CpuMinerInterface::Xmrig(XmrigAdapter::new(Sender::new(CpuMinerStatus::default())))
+            CpuMinerType::Xmrig => CpuMinerInterface::Xmrig(XmrigAdapter::new(summary_broadcast)),
+            CpuMinerType::Xtminer => {
+                CpuMinerInterface::Xtminer(XtminerAdapter::new(summary_broadcast))
             }
         }
     }

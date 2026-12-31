@@ -23,9 +23,10 @@
 use crate::{
     LOG_TARGET_APP_LOGIC, UniverseAppState,
     binaries::{Binaries, BinaryResolver},
-    configs::{config_core::ConfigCore, trait_config::ConfigImpl},
+    configs::{config_core::ConfigCore, config_mining::ConfigMining, trait_config::ConfigImpl},
     hardware::hardware_status_monitor::HardwareStatusMonitor,
     internal_wallet::InternalWallet,
+    mining::cpu::consts::CpuMinerType,
     mm_proxy_manager::StartConfig,
     progress_trackers::{
         progress_plans::SetupStep,
@@ -177,8 +178,14 @@ impl SetupPhaseImpl for CpuMiningSetupPhase {
 
         progress_stepper
             .complete_step(SetupStep::BinariesCpuMiner, || async {
+                // The binary follows the selected miner, as the CPU manager resolves its own.
+                let selected_miner = ConfigMining::content().await.cpu_miner_type().clone();
+                let binary = match selected_miner {
+                    CpuMinerType::Xmrig => Binaries::Xmrig,
+                    CpuMinerType::Xtminer => Binaries::Xtminer,
+                };
                 binary_resolver
-                    .initialize_binary(Binaries::Xmrig, cpu_miner_binary_progress_tracker)
+                    .initialize_binary(binary, cpu_miner_binary_progress_tracker)
                     .await
             })
             .await?;

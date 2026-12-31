@@ -32,7 +32,7 @@ use crate::{
         cpu::{
             CpuMinerStatus,
             consts::CpuMiningProfile,
-            miners::xmrig::{XmrigAdapter, XmrigStatusMonitor},
+            miners::{status_api::StatusApiMonitor, xmrig::XmrigAdapter, xtminer::XtminerAdapter},
         },
     },
     process_adapter::{
@@ -60,6 +60,7 @@ pub trait CpuMinerInterfaceTrait: Send + Sync {
 
 pub enum CpuMinerInterface {
     Xmrig(XmrigAdapter),
+    Xtminer(XtminerAdapter),
 }
 
 #[async_trait]
@@ -71,11 +72,13 @@ impl CpuMinerInterfaceTrait for CpuMinerInterface {
     ) -> Result<(), anyhow::Error> {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.load_connection(connection, address).await,
+            CpuMinerInterface::Xtminer(miner) => miner.load_connection(connection, address).await,
         }
     }
     async fn load_threads(&mut self, threads: u32) -> Result<(), anyhow::Error> {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.load_threads(threads).await,
+            CpuMinerInterface::Xtminer(miner) => miner.load_threads(threads).await,
         }
     }
     async fn load_mining_profile(
@@ -84,18 +87,21 @@ impl CpuMinerInterfaceTrait for CpuMinerInterface {
     ) -> Result<(), anyhow::Error> {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.load_mining_profile(profile).await,
+            CpuMinerInterface::Xtminer(miner) => miner.load_mining_profile(profile).await,
         }
     }
     fn set_summary_broadcast(&mut self, sender: Sender<CpuMinerStatus>) {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.set_summary_broadcast(sender),
+            CpuMinerInterface::Xtminer(miner) => miner.set_summary_broadcast(sender),
         }
     }
 }
 
 #[derive(Clone)]
 pub enum CpuMinerStatusInterface {
-    Xmrig(XmrigStatusMonitor),
+    Xmrig(StatusApiMonitor),
+    Xtminer(StatusApiMonitor),
 }
 
 #[async_trait]
@@ -110,11 +116,19 @@ impl StatusMonitor for CpuMinerStatusInterface {
                     .handle_unhealthy(duration_since_last_healthy_status)
                     .await
             }
+            CpuMinerStatusInterface::Xtminer(monitor) => {
+                monitor
+                    .handle_unhealthy(duration_since_last_healthy_status)
+                    .await
+            }
         }
     }
     async fn check_health(&self, uptime: Duration, timeout_duration: Duration) -> HealthStatus {
         match self {
             CpuMinerStatusInterface::Xmrig(monitor) => {
+                monitor.check_health(uptime, timeout_duration).await
+            }
+            CpuMinerStatusInterface::Xtminer(monitor) => {
                 monitor.check_health(uptime, timeout_duration).await
             }
         }
@@ -142,16 +156,27 @@ impl ProcessAdapter for CpuMinerInterface {
                     is_first_start,
                 )
                 .map(|(instance, monitor)| (instance, CpuMinerStatusInterface::Xmrig(monitor))),
+            CpuMinerInterface::Xtminer(miner) => miner
+                .spawn_inner(
+                    base_folder,
+                    config_folder,
+                    log_folder,
+                    binary_version_path,
+                    is_first_start,
+                )
+                .map(|(instance, monitor)| (instance, CpuMinerStatusInterface::Xtminer(monitor))),
         }
     }
     fn name(&self) -> &str {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.name(),
+            CpuMinerInterface::Xtminer(miner) => miner.name(),
         }
     }
     fn pid_file_name(&self) -> &str {
         match self {
             CpuMinerInterface::Xmrig(miner) => miner.pid_file_name(),
+            CpuMinerInterface::Xtminer(miner) => miner.pid_file_name(),
         }
     }
 }

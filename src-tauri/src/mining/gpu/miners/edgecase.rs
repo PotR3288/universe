@@ -200,7 +200,7 @@ impl GpuMinerInterfaceTrait for EdgecaseGpuMiner {
             return Err(anyhow::anyhow!("No supported GPU devices found"));
         }
 
-        let mut gpu_devices: Vec<GpuCommonInformation> =
+        let gpu_devices: Vec<GpuCommonInformation> =
             inventory.iter().map(GpuCommonInformation::from).collect();
 
         for device in &gpu_devices {
@@ -211,20 +211,22 @@ impl GpuMinerInterfaceTrait for EdgecaseGpuMiner {
             );
         }
 
-        self.gpu_devices = gpu_devices.clone();
-        let devices_to_probe = self.devices_to_mine().unwrap_or_else(|_| {
-            // Every device is excluded: there is nothing to probe, and the error belongs to the
-            // start path where the user can see it.
-            vec![]
-        });
+        self.gpu_devices = gpu_devices;
+        // Every device excluded means there is nothing to probe; the error belongs to the start
+        // path, where the user can see it.
+        let devices_to_probe = self.devices_to_mine().unwrap_or_default();
         if !devices_to_probe.is_empty() {
             self.probe_devices(&binary, &config_dir, &devices_to_probe)
                 .await;
         }
-        gpu_devices = self.gpu_devices.clone();
 
-        let device_indexes: Vec<u32> = gpu_devices.iter().map(|device| device.device_id).collect();
-        EventsEmitter::emit_detected_devices(gpu_devices).await;
+        let device_indexes: Vec<u32> = self
+            .gpu_devices
+            .iter()
+            .map(|device| device.device_id)
+            .collect();
+        let detected_devices = self.gpu_devices.clone();
+        EventsEmitter::emit_detected_devices(detected_devices).await;
         ConfigMining::update_field(
             ConfigMiningContent::populate_gpu_devices_settings,
             (GpuMinerType::Edgecase, device_indexes),
@@ -292,10 +294,10 @@ impl EdgecaseGpuMiner {
             }
         }
 
-        if payload.devices.is_empty() {
-            if let Some(error) = payload.error {
-                warn!(target: LOG_TARGET_APP_LOGIC, "Edgecase found no GPU devices: {error}");
-            }
+        if payload.devices.is_empty()
+            && let Some(error) = payload.error
+        {
+            warn!(target: LOG_TARGET_APP_LOGIC, "Edgecase found no GPU devices: {error}");
         }
 
         Ok(payload.devices)

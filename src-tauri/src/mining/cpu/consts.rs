@@ -27,6 +27,8 @@ pub enum CpuMinerType {
     /// The RandomX miner that ships with Universe: <https://github.com/xmrig/xmrig>
     #[default]
     Xmrig,
+    /// xtminer: <https://github.com/PotR3288/xtminer>
+    Xtminer,
 }
 
 impl CpuMinerType {
@@ -36,6 +38,7 @@ impl CpuMinerType {
     pub fn from_name(name: &str) -> Option<CpuMinerType> {
         match name {
             "Xmrig" => Some(CpuMinerType::Xmrig),
+            "Xtminer" => Some(CpuMinerType::Xtminer),
             _ => None,
         }
     }
@@ -45,6 +48,7 @@ impl std::fmt::Display for CpuMinerType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = match self {
             CpuMinerType::Xmrig => "Xmrig",
+            CpuMinerType::Xtminer => "Xtminer",
         };
         write!(f, "{s}")
     }

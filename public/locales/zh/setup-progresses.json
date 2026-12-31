@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "准备 GPU 矿工二进制文件 | 下载中：{{ progress }}%",
     "binaries-tari-miner": "准备开源 GPU 矿工二进制文件",
     "binaries-tari-miner-download": "准备开源 GPU 矿工二进制文件 | 下载中：{{ progress }}%",
+    "binaries-edgecase-miner": "准备 edgecase GPU 矿工二进制文件",
+    "binaries-edgecase-miner-download": "准备 edgecase GPU 矿工二进制文件 | 下载中：{{ progress }}%",
     "binaries-merge-mining-proxy": "准备合并挖矿代理二进制文件",
     "binaries-merge-mining-proxy-download": "准备合并挖矿代理二进制文件 | 下载中：{{ progress }}%",
     "binaries-node": "准备节点二进制文件",

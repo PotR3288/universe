@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "GPU-Miner-Binärdatei vorbereiten | Herunterladen: {{ progress }}%",
     "binaries-tari-miner": "Open-Source-GPU-Miner-Binärdatei wird vorbereitet",
     "binaries-tari-miner-download": "Open-Source-GPU-Miner-Binärdatei wird vorbereitet | Download: {{ progress }}%",
+    "binaries-edgecase-miner": "edgecase-GPU-Miner-Binärdatei wird vorbereitet",
+    "binaries-edgecase-miner-download": "edgecase-GPU-Miner-Binärdatei wird vorbereitet | Download: {{ progress }}%",
     "binaries-merge-mining-proxy": "Merge Mining Proxy-Binärdatei wird vorbereitet",
     "binaries-merge-mining-proxy-download": "Merge-Mining-Proxy-Binärdatei vorbereiten | Herunterladen: {{ progress }}%",
     "binaries-node": "Knoten-Binärdatei wird vorbereitet",

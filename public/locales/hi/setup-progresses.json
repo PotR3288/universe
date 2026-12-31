@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "GPU माइनर बाइनरी तैयार की जा रही है | डाउनलोड हो रहा है: {{ progress }}%",
     "binaries-tari-miner": "ओपन सोर्स GPU माइनर बाइनरी तैयार की जा रही है",
     "binaries-tari-miner-download": "ओपन सोर्स GPU माइनर बाइनरी तैयार की जा रही है | डाउनलोड हो रहा है: {{ progress }}%",
+    "binaries-edgecase-miner": "edgecase GPU माइनर बाइनरी तैयार की जा रही है",
+    "binaries-edgecase-miner-download": "edgecase GPU माइनर बाइनरी तैयार की जा रही है | डाउनलोड हो रहा है: {{ progress }}%",
     "binaries-merge-mining-proxy": "मर्ज माइनिंग प्रॉक्सी बाइनरी तैयार कर रहे हैं",
     "binaries-merge-mining-proxy-download": "मर्ज माइनिंग प्रॉक्सी बाइनरी तैयार की जा रही है | डाउनलोड हो रहा है: {{ progress }}%",
     "binaries-node": "नोड बाइनरी तैयार कर रहे हैं",

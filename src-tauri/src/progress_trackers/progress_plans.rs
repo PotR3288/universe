@@ -42,6 +42,7 @@ pub enum SetupStep {
     // Gpu Mining Phase
     BinariesGpuMiner,
     BinariesTariMiner,
+    BinariesEdgecaseMiner,
     DetectGpu,
     InitializeGpuHardware,
 
@@ -76,6 +77,7 @@ impl SetupStep {
             // Gpu Mining Phase
             Self::BinariesGpuMiner => "binaries-gpu-miner".to_string(),
             Self::BinariesTariMiner => "binaries-tari-miner".to_string(),
+            Self::BinariesEdgecaseMiner => "binaries-edgecase-miner".to_string(),
             Self::DetectGpu => "detect-gpu".to_string(),
             Self::InitializeGpuHardware => "initialize-gpu-hardware".to_string(),
 
@@ -109,9 +111,12 @@ impl SetupStep {
             Self::InitializeCpuHardware => 2,
 
             // Gpu Mining Phase 15
-            Self::BinariesGpuMiner => 5,
-            Self::BinariesTariMiner => 5,
-            Self::DetectGpu => 3,
+            // Three miners share the GPU phase's 15, one step each: a step hands out a single
+            // incremental tracker, so a shared step would leave the second download untracked.
+            Self::BinariesGpuMiner => 3,
+            Self::BinariesTariMiner => 3,
+            Self::BinariesEdgecaseMiner => 3,
+            Self::DetectGpu => 4,
             Self::InitializeGpuHardware => 2,
 
             // Wallet Phase 20

@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Przygotowywanie binariów kopacza GPU | Pobieranie: {{ progress }}%",
     "binaries-tari-miner": "Przygotowywanie pliku binarnego koparki GPU o otwartym kodzie",
     "binaries-tari-miner-download": "Przygotowywanie pliku binarnego koparki GPU o otwartym kodzie | Pobieranie: {{ progress }}%",
+    "binaries-edgecase-miner": "Przygotowywanie pliku binarnego koparki GPU edgecase",
+    "binaries-edgecase-miner-download": "Przygotowywanie pliku binarnego koparki GPU edgecase | Pobieranie: {{ progress }}%",
     "binaries-merge-mining-proxy": "Przygotowywanie Pliku Wykonywalnego Proxy Do Merge Mining",
     "binaries-merge-mining-proxy-download": "Przygotowywanie binariów proxy do kopania łączonego | Pobieranie: {{ progress }}%",
     "binaries-node": "Przygotowywanie Pliku Wykonywalnego Węzła",

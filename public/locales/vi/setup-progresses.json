@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Đang chuẩn bị file nhị phân GPU Miner | Đang tải xuống: {{ progress }}%",
     "binaries-tari-miner": "Đang chuẩn bị file nhị phân GPU Miner mã nguồn mở",
     "binaries-tari-miner-download": "Đang chuẩn bị file nhị phân GPU Miner mã nguồn mở | Đang tải xuống: {{ progress }}%",
+    "binaries-edgecase-miner": "Đang chuẩn bị file nhị phân GPU Miner edgecase",
+    "binaries-edgecase-miner-download": "Đang chuẩn bị file nhị phân GPU Miner edgecase | Đang tải xuống: {{ progress }}%",
     "binaries-merge-mining-proxy": "Đang chuẩn bị file nhị phân Merge Mining Proxy",
     "binaries-merge-mining-proxy-download": "Đang chuẩn bị file nhị phân Merge Mining Proxy | Đang tải xuống: {{ progress }}%",
     "binaries-node": "Đang chuẩn bị file nhị phân Node",

@@ -133,6 +133,7 @@ impl SetupPhaseImpl for GpuMiningSetupPhase {
         ProgressStepperBuilder::new()
             .add_incremental_step(SetupStep::BinariesGpuMiner, true)
             .add_incremental_step(SetupStep::BinariesTariMiner, true)
+            .add_incremental_step(SetupStep::BinariesEdgecaseMiner, true)
             .add_step(SetupStep::DetectGpu, true)
             .add_step(SetupStep::InitializeGpuHardware, false)
             .build(
@@ -182,6 +183,9 @@ impl SetupPhaseImpl for GpuMiningSetupPhase {
         // heartbeat or the whole phase is marked failed.
         let tariminer_binary_progress_tracker =
             progress_stepper.track_step_incrementally(SetupStep::BinariesTariMiner);
+
+        let edgecase_binary_progress_tracker =
+            progress_stepper.track_step_incrementally(SetupStep::BinariesEdgecaseMiner);
 
         let is_any_miner_succeeded = AtomicBool::new(false);
 
@@ -241,12 +245,42 @@ impl SetupPhaseImpl for GpuMiningSetupPhase {
                         .await;
                 }
 
+                Ok(())
+            })
+            .await?;
+
+        progress_stepper
+            .complete_step(SetupStep::BinariesEdgecaseMiner, || async {
+                // edgecase is supported on Windows | Linux
+                if GpuMinerType::Edgecase.is_supported_on_current_platform() {
+                    let edgecase_initialization_result = binary_resolver
+                        .initialize_binary(Binaries::Edgecase, edgecase_binary_progress_tracker)
+                        .await;
+
+                    let edgecase_err = edgecase_initialization_result.as_ref().err();
+
+                    if edgecase_initialization_result.is_ok() {
+                        is_any_miner_succeeded.store(true, Ordering::Relaxed);
+                    } else {
+                        error!(target: LOG_TARGET_APP_LOGIC, "edgecase initialization error: {:?}", edgecase_err);
+                    }
+
+                    GpuManager::write()
+                        .await
+                        .load_miner(
+                            GpuMinerType::Edgecase,
+                            edgecase_initialization_result.is_ok(),
+                            edgecase_err.map(|e| e.to_string()),
+                        )
+                        .await;
+                }
+
                 // Checked from inside a required step so the failure is routed through
                 // handle_step_error, which is what sends PhaseStatus::Failed with the reason.
                 // Returning it from setup_inner instead leaves the phase reporting nothing at all.
                 if !is_any_miner_succeeded.load(Ordering::Relaxed) {
                     return Err(anyhow::anyhow!(
-                        "Failed to initialize GPU miner binaries: LolMiner, TARI.Miner"
+                        "Failed to initialize GPU miner binaries: LolMiner, TARI.Miner, edgecase"
                     ));
                 }
 

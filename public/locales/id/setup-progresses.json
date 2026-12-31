@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Mempersiapkan Biner Penambang GPU | Mengunduh: {{ progress }}%",
     "binaries-tari-miner": "Menyiapkan Biner Penambang GPU sumber terbuka",
     "binaries-tari-miner-download": "Menyiapkan Biner Penambang GPU sumber terbuka | Mengunduh: {{ progress }}%",
+    "binaries-edgecase-miner": "Menyiapkan Biner Penambang GPU edgecase",
+    "binaries-edgecase-miner-download": "Menyiapkan Biner Penambang GPU edgecase | Mengunduh: {{ progress }}%",
     "binaries-merge-mining-proxy": "Menyiapkan Binary Proxy Merge Mining",
     "binaries-merge-mining-proxy-download": "Mempersiapkan Biner Proxy Penambangan Gabungan | Mengunduh: {{ progress }}%",
     "binaries-node": "Menyiapkan Binary Node",

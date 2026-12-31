@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Préparation du binaire du mineur GPU | Téléchargement : {{ progress }}%",
     "binaries-tari-miner": "Préparation du binaire du mineur GPU open source",
     "binaries-tari-miner-download": "Préparation du binaire du mineur GPU open source | Téléchargement : {{ progress }}%",
+    "binaries-edgecase-miner": "Préparation du binaire du mineur GPU edgecase",
+    "binaries-edgecase-miner-download": "Préparation du binaire du mineur GPU edgecase | Téléchargement : {{ progress }}%",
     "binaries-merge-mining-proxy": "Préparation du binaire du proxy de fusion minière",
     "binaries-merge-mining-proxy-download": "Préparation du binaire du proxy de minage fusionné | Téléchargement : {{ progress }}%",
     "binaries-node": "Préparation du binaire du nœud",

@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Bereiding van GPU Mynwerker Binêr | Laai af: {{ progress }}%",
     "binaries-tari-miner": "Berei oopbron GPU-myner-binêre voor",
     "binaries-tari-miner-download": "Berei oopbron GPU-myner-binêre voor | Laai af: {{ progress }}%",
+    "binaries-edgecase-miner": "Berei edgecase GPU-myner-binêre voor",
+    "binaries-edgecase-miner-download": "Berei edgecase GPU-myner-binêre voor | Laai af: {{ progress }}%",
     "binaries-merge-mining-proxy": "Bereiding van Saamsmelt Myn Proksie Binêr",
     "binaries-merge-mining-proxy-download": "Bereiding van Saamvoeg Myn Proksi Binêr | Laai af: {{ progress }}%",
     "binaries-node": "Bereiding van Node Binêr",

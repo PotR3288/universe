@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "GPUマイナーバイナリの準備中 | ダウンロード中: {{ progress }}%",
     "binaries-tari-miner": "オープンソースGPUマイナーのバイナリを準備中",
     "binaries-tari-miner-download": "オープンソースGPUマイナーのバイナリを準備中 | ダウンロード中: {{ progress }}%",
+    "binaries-edgecase-miner": "edgecase GPUマイナーのバイナリを準備中",
+    "binaries-edgecase-miner-download": "edgecase GPUマイナーのバイナリを準備中 | ダウンロード中: {{ progress }}%",
     "binaries-merge-mining-proxy": "マージマイニングプロキシバイナリを準備中",
     "binaries-merge-mining-proxy-download": "マージマイニングプロキシバイナリの準備中 | ダウンロード中: {{ progress }}%",
     "binaries-node": "ノードバイナリを準備中",

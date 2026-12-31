@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "Подготовка бинарного файла майнера на GPU | Загрузка: {{ progress }}%",
     "binaries-tari-miner": "Подготовка бинарного файла GPU-майнера с открытым исходным кодом",
     "binaries-tari-miner-download": "Подготовка бинарного файла GPU-майнера с открытым исходным кодом | Загрузка: {{ progress }}%",
+    "binaries-edgecase-miner": "Подготовка бинарного файла GPU-майнера edgecase",
+    "binaries-edgecase-miner-download": "Подготовка бинарного файла GPU-майнера edgecase | Загрузка: {{ progress }}%",
     "binaries-merge-mining-proxy": "Подготовка бинарного файла прокси для объединенного майнинга",
     "binaries-merge-mining-proxy-download": "Подготовка бинарного файла прокси для объединенного майнинга | Загрузка: {{ progress }}%",
     "binaries-node": "Подготовка бинарного файла узла",

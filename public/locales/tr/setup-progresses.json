@@ -47,6 +47,8 @@
     "binaries-gpu-miner-download": "GPU Madenci İkili Dosyası Hazırlanıyor | İndiriliyor: {{ progress }}%",
     "binaries-tari-miner": "Açık kaynaklı GPU Madenci İkili Dosyası hazırlanıyor",
     "binaries-tari-miner-download": "Açık kaynaklı GPU Madenci İkili Dosyası hazırlanıyor | İndiriliyor: {{ progress }}%",
+    "binaries-edgecase-miner": "edgecase GPU Madenci İkili Dosyası hazırlanıyor",
+    "binaries-edgecase-miner-download": "edgecase GPU Madenci İkili Dosyası hazırlanıyor | İndiriliyor: {{ progress }}%",
     "binaries-merge-mining-proxy": "Birleştirme Madenciliği Proxy İkili Dosyası Hazırlanıyor",
     "binaries-merge-mining-proxy-download": "Birleştirme Madenciliği Proxy İkili Dosyası Hazırlanıyor | İndiriliyor: {{ progress }}%",
     "binaries-node": "Düğüm İkili Dosyası Hazırlanıyor",

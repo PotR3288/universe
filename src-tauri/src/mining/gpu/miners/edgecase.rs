@@ -778,6 +778,10 @@ impl StatusMonitor for EdgecaseGpuMinerStatusMonitor {
             estimated_earnings: 0,
             hash_rate: round_rate(rate.unwrap_or(0.0)),
             algorithm: GpuMinerType::Edgecase.main_algorithm(),
+            donation_percent: summary
+                .donation
+                .as_ref()
+                .and_then(|donation| donation.percent),
         });
 
         let health = resolve_health_status(uptime, rate, self.has_hashed.load(Ordering::Relaxed));
@@ -836,6 +840,15 @@ fn round_rate(rate: f64) -> f64 {
 #[derive(Debug, Deserialize)]
 struct EdgecaseHttpApiSummary {
     hashrate: EdgecaseHttpApiHashrate,
+    #[serde(default)]
+    donation: Option<EdgecaseHttpApiDonation>,
+}
+
+#[derive(Debug, Deserialize)]
+struct EdgecaseHttpApiDonation {
+    /// What the miner says is in force, in percent of mining time.
+    #[serde(default)]
+    percent: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1175,6 +1188,33 @@ mod tests {
         miner.excluded_devices = vec![1];
 
         assert_eq!(miner.devices_to_mine().expect("devices"), vec![0]);
+    }
+
+    #[test]
+    fn the_reported_donation_is_carried_into_the_status() {
+        let summary: EdgecaseHttpApiSummary = serde_json::from_str(
+            r#"{"hashrate": {"unit": "graphs/s", "total": [4.7]}, "donation": {"percent": 0.0}}"#,
+        )
+        .expect("valid payload");
+        assert_eq!(
+            summary
+                .donation
+                .as_ref()
+                .and_then(|donation| donation.percent),
+            Some(0.0)
+        );
+
+        // A miner that reports no donation block must not be presented as donating nothing.
+        let summary: EdgecaseHttpApiSummary =
+            serde_json::from_str(r#"{"hashrate": {"unit": "graphs/s", "total": []}}"#)
+                .expect("valid payload");
+        assert_eq!(
+            summary
+                .donation
+                .as_ref()
+                .and_then(|donation| donation.percent),
+            None
+        );
     }
 
     #[test]

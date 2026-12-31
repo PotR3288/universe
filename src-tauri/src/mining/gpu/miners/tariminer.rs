@@ -807,6 +807,7 @@ impl TariMinerGpuMinerStatusMonitor {
                 hash_rate: snapshot.fresh_speed.unwrap_or(0.0),
                 estimated_earnings: 0,
                 algorithm: GpuMinerType::TariMiner.main_algorithm(),
+                donation_percent: None,
             };
         }
 

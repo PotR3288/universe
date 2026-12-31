@@ -522,6 +522,7 @@ impl LolMinerGpuMinerStatusMonitor {
                         hash_rate: 0.0,
                         estimated_earnings: 0,
                         algorithm: GpuMinerType::LolMiner.main_algorithm(),
+                        donation_percent: None,
                     });
                 }
                 return Ok(GpuMinerStatus {
@@ -529,6 +530,7 @@ impl LolMinerGpuMinerStatusMonitor {
                     hash_rate: 0.0,
                     estimated_earnings: 0,
                     algorithm: GpuMinerType::LolMiner.main_algorithm(),
+                    donation_percent: None,
                 });
             }
         };
@@ -542,6 +544,7 @@ impl LolMinerGpuMinerStatusMonitor {
                     hash_rate: 0.0,
                     estimated_earnings: 0,
                     algorithm: GpuMinerType::LolMiner.main_algorithm(),
+                    donation_percent: None,
                 });
             }
         };
@@ -558,6 +561,8 @@ impl LolMinerGpuMinerStatusMonitor {
                 .round()
                 / 100.0),
             algorithm: GpuMinerType::LolMiner.main_algorithm(),
+            // lolMiner reports no donation figure; the dial shows only what was asked for.
+            donation_percent: None,
         })
     }
 }

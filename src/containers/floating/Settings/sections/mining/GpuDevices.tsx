@@ -21,6 +21,12 @@ import { setupStoreSelectors } from '@app/store/selectors/setupStoreSelectors.ts
 import { getSelectedMiner } from '@app/store/selectors/miningStoreSelectors.ts';
 import { GpuMinerFeature } from '@app/types/events-payloads.ts';
 
+const refusalStyle = {
+    fontSize: '11px',
+    color: '#EF4444',
+    fontWeight: 600,
+};
+
 const GpuDevices = memo(function GpuDevices() {
     const { t } = useTranslation(['common', 'settings'], { useSuspense: false });
     const gpuDevices = useMiningMetricsStore((s) => s.gpu_devices);
@@ -73,24 +79,38 @@ const GpuDevices = memo(function GpuDevices() {
                 <SettingsGroup>
                     <SettingsGroupContent>
                         {(gpuDevices || []).length > 0 ? (
-                            gpuDevices.map((device, i) => (
-                                <Stack
-                                    key={device.device_id}
-                                    direction="row"
-                                    alignItems="center"
-                                    justifyContent="space-between"
-                                >
-                                    <Typography variant="h6">
-                                        {i + 1}. {device.name}
-                                    </Typography>
-                                    <ToggleSwitch
-                                        key={device.device_id}
-                                        checked={!gpuDevicesSettings[device.device_id]?.is_excluded}
-                                        disabled={isDisabled}
-                                        onChange={() => handleSetExcludedDevice(device)}
-                                    />
-                                </Stack>
-                            ))
+                            gpuDevices.map((device, i) => {
+                                // `true` from the miner's own device probe (an explicit refusal), not
+                                // "unknown": a device that was never probed stays switchable.
+                                const isRefused = device.is_mineable === false;
+                                return (
+                                    <Stack key={device.device_id} direction="column" alignItems="stretch" gap={2}>
+                                        <Stack direction="row" alignItems="center" justifyContent="space-between">
+                                            <Typography variant="h6">
+                                                {i + 1}. {device.name}
+                                            </Typography>
+                                            <ToggleSwitch
+                                                checked={
+                                                    !isRefused && !gpuDevicesSettings[device.device_id]?.is_excluded
+                                                }
+                                                // A device the miner refused cannot be turned on: offering a
+                                                // switch would promise mining it will not do.
+                                                disabled={isDisabled || isRefused}
+                                                onChange={() => handleSetExcludedDevice(device)}
+                                            />
+                                        </Stack>
+                                        {isRefused && (
+                                            <Typography variant="p" style={refusalStyle}>
+                                                {t('gpu-device-unmineable', {
+                                                    reason:
+                                                        device.unsupported_reason ??
+                                                        t('gpu-device-unmineable-no-reason'),
+                                                })}
+                                            </Typography>
+                                        )}
+                                    </Stack>
+                                );
+                            })
                         ) : (
                             <Typography variant="p">{t('gpu-device-no-found', { ns: 'settings' })}</Typography>
                         )}

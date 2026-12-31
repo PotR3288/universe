@@ -35,6 +35,10 @@ pub(crate) struct GpuMinerStatus {
     pub hash_rate: f64,
     pub estimated_earnings: u64, // Only for node connections
     pub algorithm: GpuMiningAlgorithm,
+    /// The donation percentage the miner reports as in force; `None` when it reports none.
+    /// Carried so the settings dial can show what is actually happening rather than what was asked
+    /// for, the same way `CpuMinerStatus::donation_percent` does on the CPU side.
+    pub donation_percent: Option<f64>,
 }
 
 impl GpuMinerStatus {
@@ -44,6 +48,7 @@ impl GpuMinerStatus {
             hash_rate: 0.0,
             estimated_earnings: 0,
             algorithm,
+            donation_percent: None,
         }
     }
 }

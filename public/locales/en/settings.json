@@ -23,8 +23,9 @@
   },
   "donation-percent": "Donation",
   "donation-percent-description": "Percentage of mining time given to the miner's developers and the Tari developer community. It is not an extra fee: the miner mines for them for this share of the time.",
-  "donation-percent-xtminer-disclaimer": "xtminer donates to its own developers and to the Tari developer community, not to the bundled miner's donation pool. The percentage in force is reported by the miner itself.",
   "donation-percent-bundled-minimum": "The bundled miner enforces a 1% minimum of its own, so 0% is not an option while it is selected. Choose xtminer to opt out.",
+  "donation-percent-zero-supported": "This miner honours 0% as an opt-out and reports the percentage in force itself.",
+  "donation-percent-not-configurable": "This miner takes no donation setting and keeps its own rate, so the options here do not apply to it.",
   "donation-percent-in-force": "Currently donating {{percent}}%.",
   "donation-percent-option": "{{percent}}%",
   "custom-power-levels": {
@@ -54,6 +55,8 @@
   "gpu-device-enabled-description": "Enable or disable specific GPU device.",
   "gpu-device-no-found": "⚠️ No GPU devices found",
   "gpu-device-single-device-note": "{{miner}} mines on one GPU at a time — the first enabled device is used.",
+  "gpu-device-unmineable": "Not mineable: {{reason}}",
+  "gpu-device-unmineable-no-reason": "the miner refused this device",
   "gpu-engine": "Gpu Engine",
   "gpu-miner-description": {
     "LolMiner": "Closed source C29 miner for AMD and NVIDIA GPUs",

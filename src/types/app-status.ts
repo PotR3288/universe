@@ -158,9 +158,9 @@ export interface GpuDevice {
     vendor: string;
     /** Memory reported by the miner, in MB. `null` when it could not be determined. */
     memory_mb: number | null;
-    /** Whether lolMiner will mine on this device. `null` when it has not been established. */
+    /** Whether the selected miner will mine on this device. `null` when it has not been established. */
     is_mineable: boolean | null;
-    /** Why lolMiner refuses this device, in its own words. */
+    /** Why the miner refuses this device, in its own words. */
     unsupported_reason: string | null;
 }
 
@@ -189,6 +189,8 @@ export interface GpuMinerStatus {
     hash_rate: number;
     estimated_earnings: number;
     is_available: boolean;
+    /** The donation percentage the GPU miner reports as in force; absent when it reports none. */
+    donation_percent?: number | null;
 }
 
 export interface BaseNodeStatus {

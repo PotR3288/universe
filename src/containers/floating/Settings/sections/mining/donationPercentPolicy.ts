@@ -21,20 +21,18 @@ export interface DonationInputs {
     isGpuMiningEnabled: boolean;
 }
 
-export function cpuDonationPolicy(cpuMinerType: CpuMinerType): DonationPolicy {
-    return cpuMinerType === CpuMinerType.Xtminer ? 'zero-supported' : 'bundled-minimum';
-}
+export const cpuDonationPolicy = (cpuMinerType: CpuMinerType): DonationPolicy =>
+    cpuMinerType === CpuMinerType.Xtminer ? 'zero-supported' : 'bundled-minimum';
 
-export function gpuDonationPolicy(gpuMinerType: GpuMinerType): DonationPolicy {
-    return gpuMinerType === GpuMinerType.Edgecase ? 'zero-supported' : 'not-configurable';
-}
+export const gpuDonationPolicy = (gpuMinerType: GpuMinerType): DonationPolicy =>
+    gpuMinerType === GpuMinerType.Edgecase ? 'zero-supported' : 'not-configurable';
 
 /**
  * The policy that applies right now: whichever miner is actually mining decides. With nothing
  * mining, the strictest policy among the miners that could start next is used, so the dial never
  * offers 0% that one of them would silently ignore.
  */
-export function activeDonationPolicy(inputs: DonationInputs): DonationPolicy {
+export const activeDonationPolicy = (inputs: DonationInputs): DonationPolicy => {
     const { cpuMinerType, gpuMinerType, isCpuMining, isGpuMining, isGpuMiningEnabled } = inputs;
 
     if (isGpuMining && gpuMinerType) {
@@ -51,9 +49,7 @@ export function activeDonationPolicy(inputs: DonationInputs): DonationPolicy {
     return candidates.reduce((worst, policy) =>
         POLICY_STRICTNESS.indexOf(policy) < POLICY_STRICTNESS.indexOf(worst) ? policy : worst
     );
-}
+};
 
 /** The lowest percentage the dial may offer under this policy. */
-export function donationFloor(policy: DonationPolicy): 0 | 1 {
-    return policy === 'zero-supported' ? 0 : 1;
-}
+export const donationFloor = (policy: DonationPolicy): 0 | 1 => (policy === 'zero-supported' ? 0 : 1);

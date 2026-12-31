@@ -22,26 +22,10 @@
 
 //! The edgecase GPU miner adapter.
 //!
-//! Two questions decide whether a card can mine C29 on this miner, and edgecase answers both itself:
-//!
-//! - `--list-devices` (schema `edgecase.devices/1`) is the driver's view: index, name, VRAM, compute
-//!   capability, plus an *advisory* support verdict from the project's hardware floor.
-//! - `--probe-c29` (schema `edgecase.c29probe/1`) is the empirical answer: it runs the real solver
-//!   for one graph on each device and reports whether it initialised, which memory layout it
-//!   chose, what it actually allocated, and the solver's own words when it refused.
-//!
-//! The second one is what governs the launch decision, because a VRAM number is wrong in both
-//! directions. edgecase's solver **degrades instead of refusing** below the static layout's need:
-//! it selects the chunked k=4 layout and keeps mining at a measured penalty, so a flat
-//! "6 GiB required" rule refuses cards that work. In the other direction a card can report ample
-//! VRAM and still fail to initialise (driver mismatch, an unsupported arch, another process holding
-//! the memory), which no memory number can express.
-//!
-//! The probe costs one graph per device (seconds), and it only runs here in `detect_devices`, which
-//! the GPU setup phase calls once per boot rather than on every start. When the probe cannot answer
-//! (an older edgecase without the flag, a payload from a newer schema) capability is left *unknown*,
-//! which [`GpuCommonInformation::can_mine`] reads as "allowed": a probe that cannot run must never
-//! be the reason someone is locked out of mining.
+//! `--list-devices` supplies the inventory (schema `edgecase.devices/1`); `--probe-c29` supplies the
+//! launch verdict (schema `edgecase.c29probe/1`), one graph per device, run here in
+//! `detect_devices`, which the setup phase calls once per boot. A probe that cannot answer leaves
+//! capability unknown, which [`GpuCommonInformation::can_mine`] reads as allowed.
 
 use std::{
     path::{Path, PathBuf},
@@ -1236,14 +1220,20 @@ mod tests {
         assert_eq!(miner.donation_percent, DEFAULT_DONATION_PERCENT);
         // edgecase honours 0 as "off", which is why the dial's lowest step is passed through
         // rather than being replaced by a floor.
-        miner.load_donation_percent(0).await.unwrap();
-        miner.load_tari_address("1211test").await.unwrap();
+        miner
+            .load_donation_percent(0)
+            .await
+            .expect("the dial is accepted");
+        miner
+            .load_tari_address("1211test")
+            .await
+            .expect("the address is accepted");
         miner
             .load_connection_type(GpuConnectionType::Pool {
                 pool_url: "pool.example:1".to_string(),
             })
             .await
-            .unwrap();
+            .expect("a pool connection is accepted");
 
         let (instance, _monitor) = miner
             .spawn_inner(
@@ -1253,7 +1243,7 @@ mod tests {
                 PathBuf::from("/tmp/edgecase-test/edgecase"),
                 true,
             )
-            .unwrap();
+            .expect("the spawn spec is built");
 
         let args = &instance.startup_spec.args;
         assert!(

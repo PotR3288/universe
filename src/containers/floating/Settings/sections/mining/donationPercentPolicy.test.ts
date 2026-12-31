@@ -11,7 +11,7 @@ const base: DonationInputs = {
     isGpuMiningEnabled: false,
 };
 
-describe('the donation dial follows the miner that is mining', () => {
+describe('donationPercentPolicy', () => {
     it('offers 0 while xtminer is mining, and 1 while the bundled xmrig is', () => {
         expect(
             donationFloor(activeDonationPolicy({ ...base, cpuMinerType: CpuMinerType.Xtminer, isCpuMining: true }))

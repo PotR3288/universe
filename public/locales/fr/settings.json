@@ -15,6 +15,12 @@
   "connected-to-tari": "Connecté au réseau Tari",
   "control-port": "Port de contrôle",
   "cpu-mining-enabled": "Minage CPU",
+  "cpu-miners": "CPU Miner",
+  "cpu-miner-select-placeholder": "Select CPU miner",
+  "cpu-miner-description": {
+    "Xmrig": "Open source RandomX miner, bundled with Universe",
+    "Xtminer": "Open source RandomX miner, faster on many-core and Windows machines"
+  },
   "custom-power-levels": {
     "cpu-power-level": "Puissance CPU",
     "cpu-warning": "Une utilisation élevée du CPU peut provoquer une surchauffe, augmenter la consommation d\"énergie et peut entraîner des dommages matériels au fil du temps. Veuillez surveiller l\"utilisation pour assurer un fonctionnement sûr et efficace.",

@@ -1,4 +1,4 @@
-import { GpuMinerType, WalletUIMode } from './events-payloads';
+import { CpuMinerType, GpuMinerType, WalletUIMode } from './events-payloads';
 
 /// Device settings are stored per GPU miner: device ids only mean something inside the
 /// enumeration of the miner that produced them, and only the miners that detected devices are
@@ -57,6 +57,7 @@ export interface ConfigMining {
     mining_modes: Record<string, MiningMode>;
     gpu_devices_settings_by_miner: GpuDevicesSettingsByMiner;
     cpu_mining_enabled: boolean;
+    cpu_miner_type: CpuMinerType;
     is_gpu_mining_recommended: boolean;
     /** Whether any detected GPU can mine at all. When false, GPU mining cannot be switched on. */
     gpu_mining_available: boolean;

@@ -15,6 +15,12 @@
   "connected-to-tari": "Đã kết nối với mạng Tari",
   "control-port": "Cổng điều khiển",
   "cpu-mining-enabled": "Đào CPU",
+  "cpu-miners": "CPU Miner",
+  "cpu-miner-select-placeholder": "Select CPU miner",
+  "cpu-miner-description": {
+    "Xmrig": "Open source RandomX miner, bundled with Universe",
+    "Xtminer": "Open source RandomX miner, faster on many-core and Windows machines"
+  },
   "custom-power-levels": {
     "cpu-power-level": "CPU Cores",
     "cpu-warning": "Sử dụng CPU ở mức cao trong thời gian dài có thể gây quá nhiệt và hỏng phần cứng.",

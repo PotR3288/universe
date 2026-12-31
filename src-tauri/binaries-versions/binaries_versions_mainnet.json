@@ -8,9 +8,28 @@
         "tariminer": "1.1.8",
         "tor": "16.0",
         "wallet": "6.3.0 | c0055e8",
-        "xmrig": "6.27.0"
+        "xmrig": "6.27.0",
+        "xtminer": "0.7.5"
     },
     "hashes": {
+        "xtminer": {
+            "version": "0.7.5",
+            "platforms": {
+                "linux-x86_64": {
+                    "xtminer-v0.7.5-linux-x86_64/xtminer": "72f2e39ef8579c6ed728d624c333077976748dcf861662e4f7e5e17b318e4aee"
+                },
+                "macos-x86_64": {
+                    "xtminer-v0.7.5-macos-x86_64/xtminer": "e59d678743393960049c7d790d906c24977fd85766c4693e32211f8590b8c281"
+                },
+                "macos-aarch64": {
+                    "xtminer-v0.7.5-macos-aarch64/xtminer": "87483c641ad7eeb5f9856f4f32c0f3a172680c2af196798371a9e0302cb4067a"
+                },
+                "windows-x86_64": {
+                    "xtminer-v0.7.5-windows-x86_64/xtminer.exe": "961eb7e2a7f62e00c7321f5bbec390f1a46eb92b2829d63fc21edb155433bd21",
+                    "xtminer-v0.7.5-windows-x86_64/WinRing0x64.sys": "11bd2c9f9e2397c9a16e0990e4ed2cf0679498fe0fd418a3dfdac60b5c160ee5"
+                }
+            }
+        },
         "xmrig": {
             "version": "6.27.0",
             "platforms": {

@@ -9,6 +9,26 @@
         "archive_sha256": "dbacf2dffc6532b7e82674caca12520030638fdf724323dd454f516dd3b8abfc",
         "checksum_source": "https://github.com/tari-project/TARI.Miner/releases/download/v1.1.8/SHA256SUMS.txt"
     },
+    "xtminer-v0.7.5-linux-x86_64.tar.gz": {
+        "url": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/xtminer-v0.7.5-linux-x86_64.tar.gz",
+        "archive_sha256": "e82c07717cd28b5a350138dd1cd6e05fd03e2a7200ee1d417ce5864bdfbaa982",
+        "checksum_source": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/SHA256SUMS.txt"
+    },
+    "xtminer-v0.7.5-macos-x86_64.tar.gz": {
+        "url": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/xtminer-v0.7.5-macos-x86_64.tar.gz",
+        "archive_sha256": "895ab09267abc40ccbf6ee7c5a368f40ac7470048b814bd61363bf83dc2000eb",
+        "checksum_source": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/SHA256SUMS.txt"
+    },
+    "xtminer-v0.7.5-macos-aarch64.tar.gz": {
+        "url": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/xtminer-v0.7.5-macos-aarch64.tar.gz",
+        "archive_sha256": "8dac28313b306f8ad75a701c42f77f1114d26957846476ebc1eedd8009149cac",
+        "checksum_source": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/SHA256SUMS.txt"
+    },
+    "xtminer-v0.7.5-windows-x86_64.zip": {
+        "url": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/xtminer-v0.7.5-windows-x86_64.zip",
+        "archive_sha256": "b1b976b97e9a527ceca536f71f6e6cc38e74f5c590033ec9b7a181dbc5829126",
+        "checksum_source": "https://github.com/PotR3288/xtminer/releases/download/v0.7.5/SHA256SUMS.txt"
+    },
     "bridge-v0.6.2.zip": {
         "url": "https://github.com/tari-project/wxtm-bridge-frontend/releases/download/v0.6.2/bridge-v0.6.2.zip",
         "archive_sha256": "6c1aa32ec6ef1ea3b3bb96a03fe95beda41caa29b914c3beae8b8bf01ae48f24",

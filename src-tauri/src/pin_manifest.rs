@@ -33,6 +33,7 @@ pub fn validate_version_records() -> Result<(), String> {
             serde_json::from_str(source).map_err(|error| error.to_string())?;
         for binary in [
             "xmrig",
+            "xtminer",
             "lolminer",
             "minotari_node",
             "mmproxy",

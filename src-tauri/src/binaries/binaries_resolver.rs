@@ -131,6 +131,20 @@ impl BinaryResolver {
         );
 
         binary_manager.insert(
+            Binaries::Xtminer,
+            BinaryManager::new(
+                Binaries::Xtminer.name().to_string(),
+                None,
+                Box::new(GithubReleasesAdapter {
+                    repo: "xtminer".to_string(),
+                    owner: "PotR3288".to_string(),
+                    // One manifest for all four targets, verified against the in-tree pins.
+                    checksum_source: ChecksumSource::SharedManifest("SHA256SUMS.txt"),
+                }),
+            ),
+        );
+
+        binary_manager.insert(
             Binaries::LolMiner,
             BinaryManager::new(
                 Binaries::LolMiner.name().to_string(),

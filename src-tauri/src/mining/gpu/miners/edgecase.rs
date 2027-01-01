@@ -623,8 +623,15 @@ impl ProcessAdapter for EdgecaseGpuMiner {
         args.push("--wallet-address".to_string());
         args.push(tari_address.clone());
         if let Some(worker_name) = &self.worker_name {
-            args.push("--worker-id".to_string());
-            args.push(worker_name.clone());
+            // The manager carries the pool's own login separator with the name (".Tari-universe"
+            // on LuckyPool, "/Tari-universe" on Kryptex) because lolMiner takes
+            // `<wallet><worker>` as one string. edgecase wants the bare name and refuses a
+            // `--worker-id` containing '.', exiting 1 before it ever opens the pool.
+            let worker_id = worker_name.trim_start_matches(['.', '/']);
+            if !worker_id.is_empty() {
+                args.push("--worker-id".to_string());
+                args.push(worker_id.to_string());
+            }
         }
 
         let devices_to_use = self.devices_to_mine()?;
@@ -1262,6 +1269,53 @@ mod tests {
         let args = &instance.startup_spec.args;
         assert!(
             args.iter().any(|arg| arg == "--donation-percent=0"),
+            "{args:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_worker_id_is_passed_without_the_pool_separator() {
+        let (status_sender, _status_receiver) = tokio::sync::watch::channel(
+            GpuMinerStatus::default_with_algorithm(GpuMinerType::Edgecase.main_algorithm()),
+        );
+        let mut miner = EdgecaseGpuMiner::new(status_sender);
+        miner
+            .load_tari_address("1211test")
+            .await
+            .expect("the address is accepted");
+        miner
+            .load_connection_type(GpuConnectionType::Pool {
+                pool_url: "pool.example:1".to_string(),
+            })
+            .await
+            .expect("a pool connection is accepted");
+        // What the manager hands over for LuckyPool: the separator is part of the string
+        // because lolMiner takes `<wallet><worker>` as one argument.
+        miner
+            .load_worker_name(Some(".Tari-universe"))
+            .await
+            .expect("the worker name is accepted");
+
+        let (instance, _monitor) = miner
+            .spawn_inner(
+                PathBuf::from("/tmp/edgecase-test"),
+                PathBuf::from("/tmp/edgecase-test/config"),
+                PathBuf::from("/tmp/edgecase-test/logs"),
+                PathBuf::from("/tmp/edgecase-test/edgecase"),
+                true,
+            )
+            .expect("the spawn spec is built");
+
+        let args = &instance.startup_spec.args;
+        let index = args
+            .iter()
+            .position(|arg| arg == "--worker-id")
+            .unwrap_or_else(|| panic!("no --worker-id in {args:?}"));
+        assert_eq!(args[index + 1], "Tari-universe", "{args:?}");
+        assert!(
+            !args
+                .iter()
+                .any(|arg| arg.starts_with('.') && arg.contains("Tari")),
             "{args:?}"
         );
     }

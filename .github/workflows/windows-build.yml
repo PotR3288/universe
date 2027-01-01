@@ -134,7 +134,11 @@ jobs:
         working-directory: src-tauri
         run: |
           pnpm exec tauri --version
-          pnpm exec tauri build --ci --bundles deb,appimage
+          # The committed config asks for updater artifacts, which needs upstream's
+          # signing key; these bundles are only for local testing, so turn that off
+          # rather than carry a key around.
+          pnpm exec tauri build --ci --bundles deb,appimage \
+            --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Collect bundles
         run: |

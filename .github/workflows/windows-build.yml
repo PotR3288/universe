@@ -1,0 +1,97 @@
+# Copyright 2022 The Tari Project
+# SPDX-License-Identifier: BSD-3-Clause
+
+# Throwaway build job, not part of the PR. It exists so a Windows artifact can be
+# produced on the self-hosted Windows runner and run against a real GPU, which no
+# hosted job can do. Lives on its own branch on purpose: the PR branch stays free
+# of CI scaffolding.
+name: Windows build
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundles:
+        description: "tauri --bundles value (empty = --no-bundle, exe only)"
+        required: false
+        default: ""
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (Windows, MSVC)
+    runs-on: [self-hosted, Windows]
+    timeout-minutes: 240
+    env:
+      # rusqlite is not 'bundled' and the GPU fallback links OpenCL, so both come
+      # from vcpkg on this machine (same trio upstream's release job installs).
+      SQLITE3_LIB_DIR: C:\vcpkg\installed\x64-windows\lib
+      LIB: C:\vcpkg\installed\x64-windows\lib
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Report toolchain
+        shell: pwsh
+        run: |
+          node -v
+          pnpm -v
+          rustc -V
+          cargo -V
+          Write-Output "SQLITE3_LIB_DIR=$env:SQLITE3_LIB_DIR"
+          Write-Output "LIB=$env:LIB"
+          if (-not (Test-Path "$env:SQLITE3_LIB_DIR\sqlite3.lib")) { throw 'sqlite3.lib missing from vcpkg' }
+
+      - name: Frontend dependencies
+        shell: pwsh
+        run: pnpm install --frozen-lockfile
+
+      - name: Build process-wrapper
+        shell: pwsh
+        run: cargo build -p process-wrapper --release
+
+      - name: Tauri build
+        working-directory: src-tauri
+        shell: pwsh
+        env:
+          BUNDLES: ${{ inputs.bundles }}
+        run: |
+          pnpm exec tauri --version
+          if ($env:BUNDLES) {
+            pnpm exec tauri build --ci --bundles $env:BUNDLES
+          } else {
+            pnpm exec tauri build --ci --no-bundle
+          }
+
+      - name: Package runnable folder
+        shell: pwsh
+        run: |
+          $app = 'target/release/Tari Universe (Alpha).exe'
+          $sidecar = 'target/release/process-wrapper.exe'
+          if (-not (Test-Path $app)) {
+            Write-Output 'target/release:'
+            Get-ChildItem target/release -Filter *.exe | ForEach-Object { Write-Output "  $($_.Name)" }
+            throw "app exe not found at $app"
+          }
+          if (-not (Test-Path $sidecar)) { throw "process-wrapper.exe not found at $sidecar" }
+          $stage = Join-Path $env:RUNNER_TEMP 'universe-windows'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $app $stage
+          Copy-Item $sidecar $stage
+          if (Test-Path 'src-tauri/binaries') { Copy-Item 'src-tauri/binaries/*' $stage -Recurse }
+          $zip = 'universe-windows-x86_64.zip'
+          Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
+          Write-Output "staged $(Get-ChildItem "$stage" | Measure-Object | Select-Object -ExpandProperty Count) entries"
+          Get-ChildItem "$stage" | ForEach-Object { Write-Output "  $($_.Name)" }
+          Write-Output "zip: $((Get-Item $zip).Length / 1MB) MB"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: universe-windows-x86_64
+          path: universe-windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7

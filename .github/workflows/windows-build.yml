@@ -1,49 +1,61 @@
 # Copyright 2022 The Tari Project
 # SPDX-License-Identifier: BSD-3-Clause
 
-# Throwaway build job, not part of the PR. It exists so a Windows artifact can be
-# produced on the self-hosted Windows runner and run against a real GPU, which no
-# hosted job can do. Lives on its own branch on purpose: the PR branch stays free
-# of CI scaffolding.
-name: Windows build
+# Throwaway build workflow, not part of the PR. It produces the artifacts needed
+# to exercise this branch on real machines (a Windows GPU guest, a Linux desktop)
+# from the self-hosted runners, which hosted jobs here cannot reach.
+# It lives on its own branch so the review diff carries no CI scaffolding.
+name: Build artifacts
 
 on:
   workflow_dispatch:
     inputs:
+      tari_network:
+        description: "Network to build for"
+        type: choice
+        default: mainnet
+        options:
+          - mainnet
+          - esmeralda
+          - nextnet
       bundles:
-        description: "tauri --bundles value (empty = --no-bundle, exe only)"
+        description: "Windows: tauri --bundles value (empty = --no-bundle, exe only)"
         required: false
         default: ""
 
 concurrency:
-  group: windows-build-${{ github.ref }}
+  group: build-artifacts-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build (Windows, MSVC)
+  build-windows:
+    name: Windows (MSVC exe + sidecars)
     runs-on: [self-hosted, Windows]
     timeout-minutes: 240
     env:
       # rusqlite is not 'bundled' and the GPU fallback links OpenCL, so both come
-      # from vcpkg on this machine (same trio upstream's release job installs).
+      # from vcpkg on this machine (the same trio upstream's release job installs).
       SQLITE3_LIB_DIR: C:\vcpkg\installed\x64-windows\lib
-      LIB: C:\vcpkg\installed\x64-windows\lib
+      VCPKG_LIB: C:\vcpkg\installed\x64-windows\lib
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Report toolchain
+      - name: Report toolchain and extend LIB with vcpkg
         shell: pwsh
         run: |
           node -v
           pnpm -v
           rustc -V
           cargo -V
-          Write-Output "SQLITE3_LIB_DIR=$env:SQLITE3_LIB_DIR"
-          Write-Output "LIB=$env:LIB"
           if (-not (Test-Path "$env:SQLITE3_LIB_DIR\sqlite3.lib")) { throw 'sqlite3.lib missing from vcpkg' }
+          if (-not $env:LIB) { throw 'LIB is empty: run-service.bat did not run vcvars64' }
+          if ($env:LIB -notmatch 'Windows Kits') { throw "LIB has no Windows SDK: $env:LIB" }
+          # Append, never assign: overwriting LIB drops the SDK and MSVC lib dirs
+          # vcvars64 set, and the link then fails with LNK1181 on kernel32.lib.
+          "LIB=$env:LIB;$env:VCPKG_LIB" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "LIB extended with $env:VCPKG_LIB"
 
       - name: Frontend dependencies
         shell: pwsh
@@ -58,6 +70,7 @@ jobs:
         shell: pwsh
         env:
           BUNDLES: ${{ inputs.bundles }}
+          TARI_NETWORK: ${{ inputs.tari_network }}
         run: |
           pnpm exec tauri --version
           if ($env:BUNDLES) {
@@ -72,7 +85,6 @@ jobs:
           $app = 'target/release/Tari Universe (Alpha).exe'
           $sidecar = 'target/release/process-wrapper.exe'
           if (-not (Test-Path $app)) {
-            Write-Output 'target/release:'
             Get-ChildItem target/release -Filter *.exe | ForEach-Object { Write-Output "  $($_.Name)" }
             throw "app exe not found at $app"
           }
@@ -82,16 +94,143 @@ jobs:
           Copy-Item $app $stage
           Copy-Item $sidecar $stage
           if (Test-Path 'src-tauri/binaries') { Copy-Item 'src-tauri/binaries/*' $stage -Recurse }
-          $zip = 'universe-windows-x86_64.zip'
-          Compress-Archive -Path "$stage\*" -DestinationPath $zip -Force
-          Write-Output "staged $(Get-ChildItem "$stage" | Measure-Object | Select-Object -ExpandProperty Count) entries"
+          Compress-Archive -Path "$stage\*" -DestinationPath universe-windows-x86_64.zip -Force
           Get-ChildItem "$stage" | ForEach-Object { Write-Output "  $($_.Name)" }
-          Write-Output "zip: $((Get-Item $zip).Length / 1MB) MB"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: universe-windows-x86_64
           path: universe-windows-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux:
+    name: Linux (deb + AppImage)
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 240
+    env:
+      TARI_NETWORK: ${{ inputs.tari_network }}
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Report toolchain
+        run: |
+          node -v
+          pnpm -v
+          rustc -V
+          cargo -V
+          pkg-config --modversion webkit2gtk-4.1 || { echo 'webkit2gtk-4.1 dev missing' >&2; exit 1; }
+
+      - name: Frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build process-wrapper
+        run: cargo build -p process-wrapper --release
+
+      - name: Tauri build (deb + appimage)
+        working-directory: src-tauri
+        run: |
+          pnpm exec tauri --version
+          pnpm exec tauri build --ci --bundles deb,appimage
+
+      - name: Collect bundles
+        run: |
+          set -euo pipefail
+          mkdir -p dist-linux
+          find src-tauri/target/release/bundle -maxdepth 2 -type f \
+            \( -name '*.deb' -o -name '*.AppImage' \) -print -exec cp {} dist-linux/ \;
+          ls -la dist-linux
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: universe-linux-x86_64
+          path: dist-linux/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-flatpak:
+    name: Linux (Flatpak bundle)
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 300
+    env:
+      TARI_NETWORK: ${{ inputs.tari_network }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Flatpak tooling
+        run: |
+          sudo -n apt-get update -qq
+          sudo -n apt-get install -y -qq flatpak flatpak-builder python3-venv python3-pip jq
+          sudo -n bash ./scripts/check-get-yq.sh
+          flatpak remote-add --if-not-exists --user flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      # Regenerate the vendored offline sources from THIS commit's lockfiles, the
+      # same way the upstream Flatpak workflow does, so they cannot drift.
+      - name: Regenerate offline dependency sources
+        run: ./flatpak/generate-sources.sh
+
+      - name: Set network
+        run: |
+          set -euo pipefail
+          case "$TARI_NETWORK" in
+            mainnet | nextnet) TARGET="$TARI_NETWORK" ;;
+            *) TARGET=testnet ;;
+          esac
+          sed -i -E \
+            -e "s/^(    TARI_NETWORK: ).*/\1${TARI_NETWORK}/" \
+            -e "s/^(    TARI_TARGET_NETWORK: ).*/\1${TARGET}/" \
+            flatpak/com.tari.universe.yml
+          if [ "$TARI_NETWORK" != mainnet ]; then
+            sed -i 's/--features release-ci$/--features release-ci-beta/' flatpak/com.tari.universe.yml
+          fi
+          grep -nE '^    TARI_(TARGET_)?NETWORK: |--features release-ci' flatpak/com.tari.universe.yml
+
+      - name: Set production identity and release metadata
+        run: |
+          set -euo pipefail
+          conf=src-tauri/tauri.conf.json
+          VERSION="$(jq -r .version "$conf")"
+          IDENTIFIER=com.tari.universe
+          [ "$TARI_NETWORK" = mainnet ] || IDENTIFIER=com.tari.universe.beta
+          yq eval ".productName = \"tari_universe\"" --output-format=json -i "$conf"
+          yq eval ".mainBinaryName = \"tari_universe\"" --output-format=json -i "$conf"
+          yq eval ".identifier = \"${IDENTIFIER}\"" --output-format=json -i "$conf"
+          yq eval ".app.windows[0].title = \"Tari Universe v${VERSION}\"" --output-format=json -i "$conf"
+          DATE="$(date -u +%F)"
+          sed -i -E "s|<release version=\"[^\"]*\" date=\"[^\"]*\"[[:space:]]*/>|<release version=\"${VERSION}\" date=\"${DATE}\"/>|" \
+            flatpak/com.tari.universe.metainfo.xml
+          echo "identity ${IDENTIFIER} for ${TARI_NETWORK}; release v${VERSION} (${DATE})"
+
+      - name: Build Flatpak
+        working-directory: flatpak
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --state-dir=.flatpak-builder --repo=repo \
+            build-dir com.tari.universe.yml
+
+      - name: Bundle .flatpak
+        working-directory: flatpak
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r .version ../src-tauri/tauri.conf.json)"
+          SUFFIX=""
+          [ "$TARI_NETWORK" = mainnet ] || SUFFIX="-${TARI_NETWORK}"
+          OUT="tari-universe-${VERSION}${SUFFIX}-x86_64.flatpak"
+          flatpak build-bundle repo "$OUT" com.tari.universe
+          mkdir -p ../dist-flatpak
+          cp "$OUT" ../dist-flatpak/
+          ls -la ../dist-flatpak
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: universe-flatpak-x86_64
+          path: dist-flatpak/*
           if-no-files-found: error
           retention-days: 7

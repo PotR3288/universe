@@ -49,6 +49,13 @@ jobs:
           pnpm -v
           rustc -V
           cargo -V
+          $cmake = (Get-Command cmake -ErrorAction SilentlyContinue)
+          if (-not $cmake) { throw 'cmake missing' }
+          $cmakeVersion = (& cmake --version | Select-Object -First 1)
+          Write-Output "cmake: $cmakeVersion at $($cmake.Source)"
+          # Strawberry Perl ships cmake 3.29, which cannot generate for VS 2026;
+          # the runner PATH puts vcpkg's 4.x first for exactly that reason.
+          if ($cmakeVersion -notmatch 'version 4\.') { throw "need cmake 4.x for the VS 2026 generator, got $cmakeVersion" }
           if (-not (Test-Path "$env:SQLITE3_LIB_DIR\sqlite3.lib")) { throw 'sqlite3.lib missing from vcpkg' }
           if (-not $env:LIB) { throw 'LIB is empty: run-service.bat did not run vcvars64' }
           if ($env:LIB -notmatch 'Windows Kits') { throw "LIB has no Windows SDK: $env:LIB" }

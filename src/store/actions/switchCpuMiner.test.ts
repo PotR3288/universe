@@ -12,6 +12,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 
 import { switchCpuMiner } from './appConfigStoreActions.ts';
+import { setError } from './appStateStoreActions.ts';
 import { useConfigMiningStore } from '../useAppConfigStore.ts';
 import { useMiningStore } from '../useMiningStore.ts';
 import { useMiningMetricsStore } from '../useMiningMetricsStore.ts';
@@ -62,5 +63,21 @@ describe('switchCpuMiner', () => {
         await switchCpuMiner(CpuMinerType.Xtminer);
 
         expect(useConfigMiningStore.getState().cpu_miner_type).toBe(CpuMinerType.Xmrig);
+    });
+
+    it('shows the backend reason rather than a generic line', async () => {
+        mockedInvoke.mockRejectedValue('Could not download xtminer: checksum mismatch');
+
+        await switchCpuMiner(CpuMinerType.Xtminer);
+
+        expect(setError).toHaveBeenCalledWith('Could not download xtminer: checksum mismatch');
+    });
+
+    it('falls back to a generic line when the backend gives no usable reason', async () => {
+        mockedInvoke.mockRejectedValue(new Error('opaque'));
+
+        await switchCpuMiner(CpuMinerType.Xtminer);
+
+        expect(setError).toHaveBeenCalledWith('Could not change CPU miner');
     });
 });

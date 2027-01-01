@@ -22,8 +22,8 @@
     "Xtminer": "Open source RandomX miner, faster on many-core and Windows machines"
   },
   "donation-percent": "Donation",
-  "donation-percent-description": "Percentage of mining time given to the miner's developers and the Tari developer community. It is not an extra fee: the miner mines for them for this share of the time.",
-  "donation-percent-bundled-minimum": "The bundled miner enforces a 1% minimum of its own, so 0% is not an option while it is selected. Choose xtminer to opt out.",
+  "donation-percent-description": "Percentage of mining time given to the miner's own developers — for xmrig that is the xmrig project, not Tari. It is not an extra fee: the miner mines for them for this share of the time.",
+  "donation-percent-bundled-minimum": "The bundled xmrig enforces a 1% minimum that is paid to the xmrig project, so 0% is not an option while it is selected. Choose xtminer to opt out.",
   "donation-percent-zero-supported": "This miner honours 0% as an opt-out and reports the percentage in force itself.",
   "donation-percent-not-configurable": "This miner takes no donation setting and keeps its own rate, so the options here do not apply to it.",
   "donation-percent-in-force": "Currently donating {{percent}}%.",

@@ -228,7 +228,10 @@ export const switchCpuMiner = async (cpuMinerType: CpuMinerType) => {
         }
     } catch (e) {
         console.error('Could not switch CPU miner', e);
-        setError('Could not change CPU miner');
+        // The backend's own reason is the only thing that explains a failed switch (a
+        // download that cannot be verified, a binary that will not unpack); the generic
+        // line hides it and leaves the user with nothing to report.
+        setError(typeof e === 'string' && e.trim() ? e : 'Could not change CPU miner');
         useConfigMiningStore.setState((c) => ({ ...c, cpu_miner_type: previousMiner }));
     }
 };

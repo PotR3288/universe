@@ -144,9 +144,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist-linux
-          find src-tauri/target/release/bundle -maxdepth 2 -type f \
-            \( -name '*.deb' -o -name '*.AppImage' \) -print -exec cp {} dist-linux/ \;
+          # src-tauri is a workspace member, so the bundles land in the workspace
+          # target dir; check both roots so a layout change cannot silently pass.
+          for root in target/release/bundle src-tauri/target/release/bundle; do
+            [ -d "$root" ] || continue
+            find "$root" -maxdepth 2 -type f \( -name '*.deb' -o -name '*.AppImage' \) -print -exec cp {} dist-linux/ \;
+          done
           ls -la dist-linux
+          ls dist-linux | grep -qE '\.(deb|AppImage)$' || { echo 'no bundles produced' >&2; exit 1; }
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

@@ -76,6 +76,22 @@ use crate::{
 const DEVICES_SCHEMA: &str = "edgecase.devices/1";
 const C29_PROBE_SCHEMA: &str = "edgecase.c29probe/1";
 
+/// The probe payload inside edgecase's stdout.
+///
+/// The envelope is pretty-printed, and edgecase may print a warning line before it (a missing
+/// `config.toml` is the normal case inside Universe, which launches it from its own directory).
+/// Anchor on the first `{` that opens a line so the nested per-device object cannot be mistaken
+/// for the envelope; fall back to the first `{` anywhere for compact output.
+fn probe_payload_text(stdout: &str) -> Option<&str> {
+    let line_start = stdout
+        .match_indices('{')
+        .map(|(index, _)| index)
+        .find(|&index| index == 0 || stdout.as_bytes()[index - 1] == b'\n');
+    line_start
+        .or_else(|| stdout.find('{'))
+        .map(|start| &stdout[start..])
+}
+
 /// Directory inside the published archive that holds the solver binaries.
 const SOLVER_SUBDIR: &str = "bin";
 
@@ -424,16 +440,14 @@ impl EdgecaseGpuMiner {
             .map_err(|_| anyhow::anyhow!("edgecase did not answer --probe-c29 in time"))??;
 
         let stdout = String::from_utf8_lossy(&output.stdout);
-        // The payload is the last JSON object on stdout: edgecase may prefix it with a warning
-        // about a missing config file.
-        let payload_text = stdout
-            .rfind('{')
-            .map(|start| &stdout[start..])
+        // The envelope is a pretty-printed object that may be preceded by a warning line, so
+        // anchor on the first line that opens one. Taking the last `{` instead lands on the
+        // nested per-device object, which has no `schema` field.
+        let payload_text = probe_payload_text(&stdout)
             .ok_or_else(|| anyhow::anyhow!("edgecase --probe-c29 printed no JSON payload"))?;
-        let payload: C29ProbePayload =
-            serde_json::from_str(payload_text.trim()).map_err(|error| {
-                anyhow::anyhow!("edgecase --probe-c29 did not print a probe verdict: {error}")
-            })?;
+        let payload: C29ProbePayload = serde_json::from_str(payload_text).map_err(|error| {
+            anyhow::anyhow!("edgecase --probe-c29 did not print a probe verdict: {error}")
+        })?;
 
         if payload.schema != C29_PROBE_SCHEMA {
             return Err(anyhow::anyhow!(
@@ -1287,5 +1301,56 @@ mod tests {
                 HealthStatus::Unhealthy
             );
         }
+    }
+
+    #[test]
+    fn the_probe_envelope_is_read_past_a_warning_and_a_nested_device_object() {
+        // Captured from edgecase v0.5.4 on Windows with an RTX 3060 passed through: the warning
+        // line comes first because Universe launches the miner without a config.toml, and the
+        // payload nests a device object whose own `{` must not be taken for the envelope.
+        let stdout = r#"WARNING: default config file './config.toml' not found; running with built-in defaults.
+{
+  "schema": "edgecase.c29probe/1",
+  "miner": "edgecase",
+  "solver": "C:\\bin/c29_solver.exe",
+  "ntrims": -1,
+  "count": 1,
+  "all_ok": true,
+  "devices": [
+    {
+      "device_id": 0,
+      "ok": true,
+      "layout": "static",
+      "alloc_bytes": 5704253440,
+      "memory_required_mb": 5440,
+      "free_bytes": 6097469440,
+      "total_bytes": 12884377600,
+      "graphs_per_sec": 2.137,
+      "error": null,
+      "elapsed_ms": 900
+    }
+  ]
+}"#;
+
+        let text = probe_payload_text(stdout).expect("a payload was found");
+        let payload: C29ProbePayload = serde_json::from_str(text).expect("the envelope parses");
+        assert_eq!(payload.schema, C29_PROBE_SCHEMA);
+        assert_eq!(payload.devices.len(), 1);
+        assert!(payload.devices[0].ok);
+        assert_eq!(payload.devices[0].memory_required_mb, Some(5440));
+        assert!(!payload.devices[0].layout_is_chunked());
+    }
+
+    #[test]
+    fn a_compact_probe_payload_still_parses() {
+        let stdout = r#"{"schema":"edgecase.c29probe/1","devices":[{"device_id":0,"ok":false,"error":"no CUDA device 0"}]}"#;
+        let text = probe_payload_text(stdout).expect("a payload was found");
+        let payload: C29ProbePayload = serde_json::from_str(text).expect("the envelope parses");
+        assert_eq!(payload.devices.len(), 1);
+        assert!(!payload.devices[0].ok);
+        assert_eq!(
+            payload.devices[0].error.as_deref(),
+            Some("no CUDA device 0")
+        );
     }
 }
